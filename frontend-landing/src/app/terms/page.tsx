@@ -52,7 +52,19 @@ export default function TermsOfServicePage() {
 
             <section>
               <h2 className="font-serif text-2xl text-primary">
-                2. Emergency &amp; Crisis Support
+                2. Eligibility &amp; Age Requirement
+              </h2>
+              <p className="mt-3">
+                You must be at least 18 years old to create an account and book
+                sessions independently on {site.name}. Care for minors requires
+                direct arrangement by a parent or legal guardian with a licensed
+                practitioner outside this self-service booking flow.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="font-serif text-2xl text-primary">
+                3. Emergency &amp; Crisis Support
               </h2>
               <p className="mt-3">
                 {site.name} is not an emergency service. If you are in immediate
@@ -70,32 +82,59 @@ export default function TermsOfServicePage() {
 
             <section>
               <h2 className="font-serif text-2xl text-primary">
-                3. Booking &amp; Manual Payment Verification
+                4. Booking, Manual Payment &amp; Verification
               </h2>
               <p className="mt-3">
-                When you submit a booking request, your selected time slot is
-                reserved with status <strong className="text-primary">Pending Payment</strong>.
-                Complete your GCash payment to the counselor details shown on
-                your booking page and upload proof of payment. Your counselor
-                verifies the receipt and confirms the session.
+                Sessions are priced at a flat rate of{" "}
+                <strong className="text-primary">&#8369;1,500 per hour</strong>{" "}
+                with no hidden platform fees. When you submit a booking request,
+                your slot is held for 60 minutes with status{" "}
+                <strong className="text-primary">Pending Payment</strong>.
+                Complete your GCash or bank transfer using the counselor details
+                shown on your booking page and upload proof of payment. Unpaid
+                bookings without uploaded proof are cancelled automatically
+                after 60 minutes. Your counselor verifies the receipt and
+                confirms the session.
               </p>
             </section>
 
             <section>
               <h2 className="font-serif text-2xl text-primary">
-                4. Rescheduling &amp; Cancellations
+                5. Rescheduling, Cancellations &amp; Refund Policy
               </h2>
-              <p className="mt-3">
-                You may request to reschedule or cancel a session directly from
-                your client dashboard before the scheduled start time. Refunds
-                for verified manual payments are coordinated directly with your
-                counselor and our care desk.
-              </p>
+              <ul className="mt-3 list-disc space-y-2 pl-6">
+                <li>
+                  <strong className="text-primary">Client cancellations (24+ hours before start):</strong>{" "}
+                  Eligible for a full refund. Manual GCash/bank refunds are
+                  coordinated with your counselor and processed within 3–7
+                  business days.
+                </li>
+                <li>
+                  <strong className="text-primary">Client cancellations (under 24 hours before start):</strong>{" "}
+                  Processed without a refund to respect the counselor&rsquo;s
+                  reserved time.
+                </li>
+                <li>
+                  <strong className="text-primary">Rescheduling:</strong>{" "}
+                  Confirmed sessions may be rescheduled up to 24 hours before
+                  the scheduled start time and must keep the same session
+                  duration.
+                </li>
+                <li>
+                  <strong className="text-primary">Started or past sessions:</strong>{" "}
+                  Confirmed sessions cannot be cancelled or rescheduled once the
+                  start time has passed.
+                </li>
+                <li>
+                  <strong className="text-primary">Counselor-initiated cancellations:</strong>{" "}
+                  Always eligible for a full refund regardless of timing.
+                </li>
+              </ul>
             </section>
 
             <section>
               <h2 className="font-serif text-2xl text-primary">
-                5. Privacy &amp; Confidentiality
+                6. Privacy &amp; Confidentiality
               </h2>
               <p className="mt-3">
                 All personal information, intake forms, and payment proofs are
@@ -107,17 +146,19 @@ export default function TermsOfServicePage() {
                 >
                   Privacy Policy
                 </Link>{" "}
-                for full details.
+                for full details, including cookies, third-party providers, and
+                data deletion requests.
               </p>
             </section>
 
             <section>
               <h2 className="font-serif text-2xl text-primary">
-                6. Contact
+                7. Business Details &amp; Contact
               </h2>
               <p className="mt-3">
-                For questions about these terms or assistance with a booking,
-                email{" "}
+                {site.name} Counseling operates online from Manila, Philippines.
+                For booking assistance, refund inquiries, or questions about
+                these terms, email{" "}
                 <a
                   href={`mailto:${site.email}`}
                   className="font-semibold text-secondary underline"
@@ -131,6 +172,13 @@ export default function TermsOfServicePage() {
                 >
                   Contact page
                 </Link>
+                . For privacy or data deletion requests, email{" "}
+                <a
+                  href={`mailto:${site.email}`}
+                  className="font-semibold text-secondary underline"
+                >
+                  {site.email}
+                </a>
                 .
               </p>
             </section>

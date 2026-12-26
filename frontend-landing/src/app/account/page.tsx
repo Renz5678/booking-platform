@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { PASSWORD_RULES_TEXT, validatePasswordStrength } from "@/lib/validation";
+import { site } from "@/data/site";
 
 export default function AccountSettingsPage() {
   const { user, isLoading, checkAuth } = useAuth();
@@ -275,6 +276,25 @@ export default function AccountSettingsPage() {
               </button>
             </div>
           </form>
+        </section>
+
+        {/* Privacy & Data Requests */}
+        <section className="bg-surface-bright p-6 md:p-8 rounded-[4px] border border-outline-variant">
+          <h2 className="font-headline-md text-primary mb-3">
+            Privacy &amp; Data Requests
+          </h2>
+          <p className="font-body-md text-on-surface-variant mb-5">
+            Under RA 10173, you can request a copy of your account data or ask
+            us to permanently delete your account and associated records.
+          </p>
+          <a
+            href={`mailto:${site.email}?subject=${encodeURIComponent(
+              `Data Deletion Request (${email || "Alaga Account"})`
+            )}`}
+            className="inline-flex min-h-[44px] items-center rounded-full border border-status-danger/40 bg-status-danger-bg px-5 py-2.5 font-label-md text-status-danger transition-colors hover:bg-status-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-danger"
+          >
+            Request Account Deletion
+          </a>
         </section>
       </div>
     </DashboardLayout>

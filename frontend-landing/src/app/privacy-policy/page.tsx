@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { site } from "@/data/site";
 
 export const metadata = {
   title: "Privacy Policy",
@@ -87,15 +88,50 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-headline-md text-primary mb-3">6. Contact Us</h2>
-            <p>
-              If you have any questions or suggestions about our Privacy Policy, or if you wish to exercise 
-              any of your rights under the Data Privacy Act, please do not hesitate to contact our Data 
-              Protection Officer (DPO) at:
+            <h2 className="font-headline-md text-primary mb-3">6. Cookies &amp; Local Storage</h2>
+            <p className="mb-2">
+              Alaga uses only strictly necessary cookies and browser storage to keep your account signed in
+              and protect forms against abuse. We do not use advertising or cross-site tracking cookies.
             </p>
-            <div className="mt-4 p-4 bg-surface-container-low border border-outline-variant rounded-[4px] inline-block">
-              <p><strong>Email:</strong> privacy@alaga.ph</p>
-              <p><strong>Address:</strong> Manila, Philippines</p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li><strong><code>access_token</code> and <code>refresh_token</code> (HttpOnly cookies):</strong> Maintain your authenticated session securely.</li>
+              <li><strong><code>oauth_state_nonce</code> (HttpOnly cookie):</strong> Protects Google Calendar connection requests against CSRF attacks.</li>
+              <li><strong><code>alaga_has_session</code> (localStorage):</strong> Stores a boolean flag so the app knows whether to refresh your session across tabs.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="font-headline-md text-primary mb-3">7. Third-Party Service Providers</h2>
+            <p className="mb-2">
+              We share the minimum data required with trusted infrastructure providers that operate Alaga:
+            </p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li><strong>Google Workspace &amp; APIs:</strong> Google Calendar and Google Meet for scheduling and video sessions, Gmail API for transactional emails, and reCAPTCHA v3 for spam and bot protection.</li>
+              <li><strong>Sentry:</strong> Error and reliability monitoring. Sensitive query parameters, cookies, and authorization headers are scrubbed before events leave the app.</li>
+              <li><strong>Hosting &amp; Database Providers:</strong> Vercel (web frontend), Render (API and background workers), PostgreSQL (data storage), and Redis (rate limiting and job scheduling).</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="font-headline-md text-primary mb-3">8. Age Requirement</h2>
+            <p>
+              Alaga is intended for adults aged 18 and older. We do not knowingly collect personal or health
+              information directly from minors without verifiable parent or legal guardian consent. If you believe
+              a minor has submitted data to Alaga, contact us so we can remove it promptly.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="font-headline-md text-primary mb-3">9. Data Deletion &amp; Contact Us</h2>
+            <p>
+              If you have questions about this Privacy Policy or wish to request a copy, correction, or deletion
+              of your account and personal data under RA 10173, contact our Data Protection Officer (DPO) at:
+            </p>
+            <div className="mt-4 p-4 bg-surface-container-low border border-outline-variant rounded-[4px] inline-block space-y-1">
+              <p><strong>Operator:</strong> Alaga Counseling</p>
+              <p><strong>DPO Email:</strong> <a href={`mailto:${site.email}`} className="text-secondary underline">{site.email}</a></p>
+              <p><strong>Support Email:</strong> <a href={`mailto:${site.email}`} className="text-secondary underline">{site.email}</a></p>
+              <p><strong>Location:</strong> Manila, Philippines</p>
             </div>
           </section>
         </div>

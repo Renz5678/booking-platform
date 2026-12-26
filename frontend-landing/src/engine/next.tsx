@@ -55,10 +55,11 @@ export function Engine({ setup }: { setup?: () => void }) {
       mode.current = 'push';
       pendingHash.current = url.hash;
       const href = url.pathname + url.search + url.hash;
-      router.prefetch(href);
-      await leave();
-      cleanup();
       router.push(href, { scroll: false });
+      await leave();
+      if (mode.current === 'push') {
+        cleanup();
+      }
       window.setTimeout(() => {
         if (mode.current === 'push') {
           mode.current = 'idle';

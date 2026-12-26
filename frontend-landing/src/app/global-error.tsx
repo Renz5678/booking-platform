@@ -3,7 +3,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import "./globals.css";
-import { hostGrotesk, zodiak } from "./fonts";
+import { dmSans, fraunces } from "./fonts";
 
 export default function GlobalError({
   error,
@@ -17,7 +17,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en" className={`${hostGrotesk.variable} ${zodiak.variable}`}>
+    <html lang="en" className={`${dmSans.variable} ${fraunces.variable}`}>
       <body className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center text-text-primary">
         <div className="max-w-md space-y-4 rounded-[4px] border border-outline-variant bg-surface-bright p-8">
           <h1 className="font-serif text-2xl font-medium">

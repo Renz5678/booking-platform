@@ -13,7 +13,7 @@ const DEFAULT_FAQS: FaqItem[] = [
   {
     question: "How do I book a counseling session on Alaga?",
     answer:
-      "You can browse our directory of verified counselors freely. When you are ready to view live weekly time slots and book a session, sign in or create a free client account, pick an available slot in Philippine Time (UTC+8), and complete a brief intake note.",
+      "You can browse our directory of verified counselors freely. When you are ready to view live weekly time slots and book a session, sign in or create a free client account, pick an available slot in Philippine Time, and complete a brief intake note.",
   },
   {
     question: "Are all counselors on Alaga licensed?",
@@ -191,10 +191,10 @@ export default function FaqPage() {
                     <span
                       aria-hidden="true"
                       className={`material-symbols-outlined shrink-0 text-[20px] text-primary transition-transform duration-200 ${
-                        isOpen ? "rotate-180" : ""
+                        isOpen ? "rotate-45" : ""
                       }`}
                     >
-                      expand_more
+                      add
                     </span>
                   </button>
                   {isOpen && (

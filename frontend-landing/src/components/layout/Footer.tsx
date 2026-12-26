@@ -27,7 +27,7 @@ export default function Footer() {
               </Link>
               <p className="mt-4 max-w-sm text-body-md text-on-surface-variant">
                 Confidential, PRC-licensed online counseling tailored for the
-                Philippines. Scheduled in Manila Time (UTC+8).
+                Philippines.
               </p>
             </div>
 
@@ -118,7 +118,6 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} {site.name} Counseling. Protected
             under the Philippine Data Privacy Act ({site.privacyLaw}).
           </p>
-          <p className="tabular-nums">Manila Time (UTC+8)</p>
         </div>
       </div>
     </footer>

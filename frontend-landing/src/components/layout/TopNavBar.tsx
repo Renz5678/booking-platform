@@ -10,32 +10,6 @@ import {
   isWorkspaceRoute,
 } from "@/lib/routes";
 
-function useManilaTime() {
-  const [label, setLabel] = useState<string>("");
-
-  useEffect(() => {
-    const format = () => {
-      try {
-        const now = new Date();
-        const time = new Intl.DateTimeFormat("en-PH", {
-          timeZone: "Asia/Manila",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true,
-        }).format(now);
-        setLabel(`${time} PHT`);
-      } catch {
-        setLabel("UTC+8");
-      }
-    };
-    format();
-    const id = setInterval(format, 30000);
-    return () => clearInterval(id);
-  }, []);
-
-  return label;
-}
-
 const NAV_LINKS = [
   { href: "/", label: "Home", match: (p: string) => p === "/" },
   {
@@ -52,7 +26,6 @@ export default function TopNavBar() {
   const { user, isLoading, logout } = useAuth();
   const [openPathname, setOpenPathname] = useState<string | null>(null);
   const isMobileOpen = openPathname === pathname;
-  const manilaTime = useManilaTime();
 
   useEffect(() => {
     if (!isMobileOpen) return;
@@ -73,6 +46,16 @@ export default function TopNavBar() {
   if (isAuthRoute(pathname) || isWorkspaceRoute(pathname)) return null;
 
   const dashboardHref = getDashboardPathForRole(user?.role);
+  const navLinks = user
+    ? [
+        {
+          href: dashboardHref,
+          label: "Dashboard",
+          match: (p: string) => p.startsWith(dashboardHref),
+        },
+        ...NAV_LINKS.slice(1),
+      ]
+    : NAV_LINKS;
 
   return (
     <header className="sticky top-[var(--crisis-banner-h,0px)] z-40 border-b border-outline-variant bg-background">
@@ -88,22 +71,10 @@ export default function TopNavBar() {
           >
             Alaga
           </Link>
-          {manilaTime && (
-            <span
-              className="hidden lg:inline-flex items-center gap-1.5 border-l border-outline-variant pl-5 text-xs font-medium text-on-surface-variant tabular-nums"
-              title="All sessions are scheduled in Philippine Standard Time"
-            >
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-secondary"
-              />
-              Manila {manilaTime}
-            </span>
-          )}
         </div>
 
         <div className="hidden md:flex items-center gap-7">
-          {NAV_LINKS.map((item) => {
+          {navLinks.map((item) => {
             const active = item.match(pathname || "/");
             return (
               <Link
@@ -126,21 +97,13 @@ export default function TopNavBar() {
           {isLoading ? (
             <div className="h-10 w-40 animate-pulse rounded-full bg-surface-container-low" />
           ) : user ? (
-            <>
-              <Link
-                href={dashboardHref}
-                className="nav-draw inline-flex min-h-[36px] items-center py-1 text-sm font-medium text-primary hover:opacity-80"
-              >
-                Dashboard
-              </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className="min-h-[38px] whitespace-nowrap rounded-full border border-outline-variant px-5 py-2 text-sm font-medium text-on-surface-variant transition-all hover:border-primary hover:text-primary hover:-translate-y-0.5 active:translate-y-0"
-              >
-                Log Out
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={logout}
+              className="min-h-[38px] whitespace-nowrap rounded-full border border-outline-variant px-5 py-2 text-sm font-medium text-on-surface-variant transition-all hover:border-primary hover:text-primary hover:-translate-y-0.5 active:translate-y-0"
+            >
+              Log Out
+            </button>
           ) : (
             <>
               <Link
@@ -183,7 +146,7 @@ export default function TopNavBar() {
           data-lenis-prevent
           className="md:hidden max-h-[calc(100dvh-var(--crisis-banner-h,0px)-4.5rem)] overflow-y-auto overscroll-contain border-t border-outline-variant bg-surface-bright px-4 py-5 space-y-1"
         >
-          {NAV_LINKS.map((item) => {
+          {navLinks.map((item) => {
             const active = item.match(pathname || "/");
             return (
               <Link
@@ -203,25 +166,16 @@ export default function TopNavBar() {
           })}
           <div className="mt-3 pt-3 border-t border-outline-variant flex flex-col gap-2.5">
             {user ? (
-              <>
-                <Link
-                  href={dashboardHref}
-                  onClick={() => setOpenPathname(null)}
-                  className="flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary"
-                >
-                  Dashboard
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenPathname(null);
-                    logout();
-                  }}
-                  className="min-h-[44px] w-full rounded-full border border-outline-variant px-5 py-3 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-low"
-                >
-                  Log Out
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenPathname(null);
+                  logout();
+                }}
+                className="min-h-[44px] w-full rounded-full border border-outline-variant px-5 py-3 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-low"
+              >
+                Log Out
+              </button>
             ) : (
               <>
                 <Link

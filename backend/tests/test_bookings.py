@@ -394,3 +394,113 @@ async def test_booking_validation_and_sweeper_preserves_proof(
     await db.refresh(b_with_proof)
     assert b_with_proof.status == BookingStatus.pending_payment
 
+
+async def test_sync_client_calendar_create_update_and_recreate(
+    async_client: AsyncClient, db: AsyncSession
+):
+    counselor_user = User(
+        email="c_sync@example.com",
+        password_hash="hashed",
+        full_name="Sync Counselor",
+        role=RoleEnum.counselor,
+        is_verified=True,
+    )
+    db.add(counselor_user)
+    await db.flush()
+
+    profile = CounselorProfile(user_id=counselor_user.id, is_active=True, is_verified=True)
+    db.add(profile)
+    await db.commit()
+
+    client_data = {
+        "email": "u_sync@example.com",
+        "password": "Password123",
+        "full_name": "Sync Client",
+        "captcha_token": "dummy",
+    }
+    with patch("app.routers.auth.send_verification_email", new_callable=AsyncMock):
+        signup_resp = await async_client.post("/auth/signup", json=client_data)
+    assert signup_resp.status_code == 201
+    client_user = (
+        await db.execute(select(User).where(User.email == client_data["email"]))
+    ).scalar_one()
+    client_user.is_verified = True
+    client_user.google_calendar_connected = False
+    await db.commit()
+
+    login_resp = await async_client.post(
+        "/auth/login",
+        json={"email": client_data["email"], "password": client_data["password"]},
+    )
+    assert login_resp.status_code == 200
+    cookies = login_resp.cookies
+
+    tomorrow = (datetime.now(MANILA_TZ) + timedelta(days=2)).date()
+    booking = Booking(
+        client_id=client_user.id,
+        counselor_id=profile.id,
+        scheduled_start=datetime.combine(tomorrow, time(10, 0), tzinfo=MANILA_TZ),
+        scheduled_end=datetime.combine(tomorrow, time(11, 0), tzinfo=MANILA_TZ),
+        status=BookingStatus.confirmed,
+        meeting_link="https://meet.google.com/abc-defg-hij",
+    )
+    db.add(booking)
+    await db.commit()
+
+    # 1. Disconnected calendar -> 400
+    resp = await async_client.post(f"/bookings/{booking.id}/sync-calendar", cookies=cookies)
+    assert resp.status_code == 400
+
+    # Connect calendar with a refresh token
+    client_user.google_calendar_connected = True
+    client_user.google_refresh_token = encrypt_token("fake-refresh-token")
+    await db.commit()
+
+    # 2. No existing event -> creates event and stores ID
+    with patch(
+        "app.services.calendar_service.add_event_to_calendar",
+        new=AsyncMock(return_value="evt_new_1"),
+    ) as mock_add:
+        resp = await async_client.post(f"/bookings/{booking.id}/sync-calendar", cookies=cookies)
+    assert resp.status_code == 200
+    assert resp.json()["event_id"] == "evt_new_1"
+    assert mock_add.await_count == 1
+    await db.refresh(booking)
+    assert booking.client_google_calendar_event_id == "evt_new_1"
+
+    # 3. Existing event update returns True -> no recreate
+    with (
+        patch(
+            "app.routers.bookings.update_calendar_event",
+            new=AsyncMock(return_value=True),
+        ) as mock_update,
+        patch(
+            "app.services.calendar_service.add_event_to_calendar",
+            new=AsyncMock(return_value="evt_should_not_create"),
+        ) as mock_add,
+    ):
+        resp = await async_client.post(f"/bookings/{booking.id}/sync-calendar", cookies=cookies)
+    assert resp.status_code == 200
+    assert resp.json()["event_id"] == "evt_new_1"
+    assert mock_update.await_count == 1
+    assert mock_add.await_count == 0
+
+    # 4. Existing event update returns False (e.g. 404 deleted) -> recreates event
+    with (
+        patch(
+            "app.routers.bookings.update_calendar_event",
+            new=AsyncMock(return_value=False),
+        ) as mock_update,
+        patch(
+            "app.services.calendar_service.add_event_to_calendar",
+            new=AsyncMock(return_value="evt_recreated_2"),
+        ) as mock_add,
+    ):
+        resp = await async_client.post(f"/bookings/{booking.id}/sync-calendar", cookies=cookies)
+    assert resp.status_code == 200
+    assert resp.json()["event_id"] == "evt_recreated_2"
+    assert mock_update.await_count == 1
+    assert mock_add.await_count == 1
+    await db.refresh(booking)
+    assert booking.client_google_calendar_event_id == "evt_recreated_2"
+

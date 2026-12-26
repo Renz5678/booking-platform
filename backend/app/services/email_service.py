@@ -90,27 +90,72 @@ def _send_email_sync(to_email: str, subject: str, html_body: str) -> bool:
         return False
 
 
+def _render_email(heading: str, body_html: str) -> str:
+    """Wraps email body HTML in the Alaga Quiet Room layout."""
+    safe_heading = html.escape(heading)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+  <body style="margin:0;padding:0;background-color:#f3f1ec;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111a22;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f3f1ec;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #d8d4ca;border-radius:4px;overflow:hidden;">
+            <tr>
+              <td style="padding:24px 32px;border-bottom:1px solid #e2dfd6;background-color:#111a22;">
+                <span style="font-family:Georgia,'Times New Roman',serif;font-size:24px;letter-spacing:-0.02em;color:#ffffff;">Alaga</span>
+                <span style="display:block;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#a9c7bc;margin-top:4px;">Online Counseling</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:400;line-height:1.25;color:#111a22;">{safe_heading}</h1>
+                <div style="font-size:15px;line-height:1.6;color:#3c464f;">
+                  {body_html}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:20px 32px;border-top:1px solid #e2dfd6;background-color:#eae7e0;font-size:12px;line-height:1.5;color:#525d66;">
+                Alaga Counseling &middot; Manila, Philippines<br />
+                Questions? Reply or email <a href="mailto:counseling858@gmail.com" style="color:#175946;text-decoration:underline;">counseling858@gmail.com</a>.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"""
+
+
+def _email_button(label: str, url: str) -> str:
+    safe_url = html.escape(url, quote=True)
+    safe_label = html.escape(label)
+    return (
+        f'<p style="margin:24px 0 16px;">'
+        f'<a href="{safe_url}" style="display:inline-block;padding:12px 24px;background-color:#111a22;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;border-radius:999px;">'
+        f"{safe_label}</a></p>"
+    )
+
+
 async def send_verification_email(user_email: str, otp: str) -> None:
     """
     Sends an account verification email containing a 6-digit OTP to a newly registered user.
     """
     subject = "Verify your Alaga account"
+    safe_otp = html.escape(otp)
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Welcome to Alaga Counseling!</h2>
-        <p>Your 6-digit verification code is:</p>
-        <h1 style="font-size: 32px; letter-spacing: 4px; color: #4f46e5;">{otp}</h1>
-        <p>Please enter this code in the app to verify your email address.
-           This code will expire in 15 minutes.</p>
-        <p style="color:#888;font-size:12px;">
-          If you did not create an account, you can safely ignore this email.
-        </p>
-      </body>
-    </html>
-    """
-    # Run the blocking Gmail API call in a thread pool to avoid blocking the event loop.
+    html_body = _render_email(
+        "Verify your email",
+        f"""
+        <p style="margin:0 0 16px;">Welcome to Alaga Counseling. Enter this 6-digit code in the app to verify your account:</p>
+        <div style="margin:20px 0;padding:18px 24px;background-color:#f3f1ec;border:1px solid #d8d4ca;border-radius:4px;text-align:center;">
+          <span style="font-family:Georgia,'Times New Roman',serif;font-size:32px;letter-spacing:8px;color:#111a22;">{safe_otp}</span>
+        </div>
+        <p style="margin:0 0 12px;font-size:13px;color:#525d66;">This code expires in 15 minutes.</p>
+        <p style="margin:0;font-size:12px;color:#6c767e;">If you did not create an account, you can safely ignore this email.</p>
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
 
 
@@ -123,39 +168,34 @@ async def send_booking_confirmation(
 ) -> None:
     """
     Sends a booking confirmation email after a payment is successfully processed.
-
-    Args:
-        user_email: The client's email address.
-        booking_id: The unique ID of the confirmed booking.
-        counselor_name: Name of the counselor.
-        session_start: Session start time.
-        meeting_link: Google Meet link.
     """
-    subject = "Your Session is Confirmed! ✅"
+    subject = "Your Alaga session is confirmed"
 
-    start_str = to_manila(session_start).strftime("%Y-%m-%d %I:%M %p PHT")
-
+    start_str = to_manila(session_start).strftime("%b %d, %Y · %I:%M %p")
     safe_counselor = html.escape(counselor_name)
+    safe_booking_id = html.escape(booking_id)
+
     if meeting_link:
         safe_link = html.escape(meeting_link, quote=True)
-        meeting_row = f'<p><strong>Meeting Link:</strong> <a href="{safe_link}">{safe_link}</a></p>'
+        meeting_block = (
+            _email_button("Join Google Meet", meeting_link)
+            + f'<p style="margin:0;font-size:12px;color:#525d66;word-break:break-all;">Or copy this link: <a href="{safe_link}" style="color:#175946;">{safe_link}</a></p>'
+        )
     else:
-        meeting_row = "<p><strong>Meeting Link:</strong> To be provided by your counselor before the session.</p>"
+        meeting_block = '<p style="margin:16px 0 0;font-size:13px;color:#525d66;">Your meeting link will be provided by your counselor before the session.</p>'
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Booking Confirmed</h2>
-        <p>Great news! Your counseling session has been paid and confirmed.</p>
-        <p><strong>Counselor:</strong> {safe_counselor}</p>
-        <p><strong>Session Time:</strong> {start_str}</p>
-        {meeting_row}
-        <p><strong>Booking ID:</strong> {booking_id}</p>
-        <p>We look forward to seeing you!</p>
-      </body>
-    </html>
-    """
-    # Run the blocking Gmail API call in a thread pool to avoid blocking the event loop.
+    html_body = _render_email(
+        "Your session is confirmed",
+        f"""
+        <p style="margin:0 0 16px;">Your payment has been verified and your counseling session is confirmed.</p>
+        <div style="margin:16px 0;padding:16px 20px;background-color:#f3f1ec;border:1px solid #d8d4ca;border-radius:4px;">
+          <p style="margin:0 0 8px;"><strong>Counselor:</strong> {safe_counselor}</p>
+          <p style="margin:0 0 8px;"><strong>Session Time:</strong> {start_str}</p>
+          <p style="margin:0;"><strong>Booking ID:</strong> <span style="font-family:monospace;">{safe_booking_id}</span></p>
+        </div>
+        {meeting_block}
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
 
 
@@ -164,32 +204,25 @@ async def send_cancellation_email(
 ) -> None:
     """
     Sends a booking cancellation confirmation email to the client.
-
-    Args:
-        user_email: The client's email address.
-        booking_id: The unique ID of the cancelled booking.
-        refund_issued: Whether a refund was issued for this cancellation.
-        was_paid: Whether the booking had been paid/confirmed prior to cancellation.
     """
-    subject = "Your Booking Has Been Cancelled"
+    subject = "Your Alaga booking has been cancelled"
+    safe_booking_id = html.escape(booking_id)
     if not was_paid:
-        refund_note = "<p>Your unpaid reservation has been cancelled and no payment was charged.</p>"
+        refund_note = "<p style=\"margin:0 0 12px;\">Your unpaid reservation has been cancelled and no payment was charged.</p>"
     elif refund_issued:
-        refund_note = "<p>A full refund has been processed and will appear in your account within 3–7 business days.</p>"
+        refund_note = "<p style=\"margin:0 0 12px;\">Your cancellation qualifies for a full refund. Manual refunds are processed within 3–7 business days.</p>"
     else:
-        refund_note = "<p>As per our cancellation policy, no refund will be issued for cancellations made less than 24 hours before the session.</p>"
+        refund_note = "<p style=\"margin:0 0 12px;\">Per our cancellation policy, no refund applies to cancellations made less than 24 hours before the session.</p>"
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Booking Cancelled</h2>
-        <p>Your counseling session booking has been cancelled.</p>
-        <p><strong>Booking ID:</strong> {booking_id}</p>
+    html_body = _render_email(
+        "Booking cancelled",
+        f"""
+        <p style="margin:0 0 12px;">Your counseling session booking has been cancelled.</p>
+        <p style="margin:0 0 16px;"><strong>Booking ID:</strong> <span style="font-family:monospace;">{safe_booking_id}</span></p>
         {refund_note}
-        <p>If you have any questions, please contact our support team.</p>
-      </body>
-    </html>
-    """
+        <p style="margin:0;font-size:13px;color:#525d66;">If you have any questions, contact us at <a href="mailto:counseling858@gmail.com" style="color:#175946;">counseling858@gmail.com</a>.</p>
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
 
 
@@ -198,21 +231,19 @@ async def send_payment_rejected_email(user_email: str, booking_id: str) -> None:
     Notifies a client that their uploaded payment proof was rejected and asks
     them to re-upload a valid receipt.
     """
-    subject = "Action Needed: Please Re-upload Your Payment Receipt"
+    subject = "Action needed: Re-upload your payment receipt"
     booking_url = f"{settings.FRONTEND_URL.rstrip('/')}/dashboard/bookings/{urllib.parse.quote(booking_id)}"
-    safe_url = html.escape(booking_url, quote=True)
+    safe_booking_id = html.escape(booking_id)
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Payment Receipt Needs Attention</h2>
-        <p>Your counselor could not verify the payment receipt uploaded for your booking.</p>
-        <p><strong>Booking ID:</strong> {booking_id}</p>
-        <p>Your time slot is still reserved for the next 60 minutes. Please upload a clear, valid payment receipt here:</p>
-        <p><a href="{safe_url}">{safe_url}</a></p>
-      </body>
-    </html>
-    """
+    html_body = _render_email(
+        "Payment receipt needs attention",
+        f"""
+        <p style="margin:0 0 12px;">Your counselor could not verify the payment receipt uploaded for your booking.</p>
+        <p style="margin:0 0 16px;"><strong>Booking ID:</strong> <span style="font-family:monospace;">{safe_booking_id}</span></p>
+        <p style="margin:0 0 8px;">Your slot is held for the next 60 minutes. Please upload a clear, valid receipt:</p>
+        {_email_button("Re-upload Receipt", booking_url)}
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
 
 
@@ -221,34 +252,25 @@ async def send_counselor_cancellation_notification(
 ) -> None:
     """
     Notifies a client that their counselor has cancelled the session.
-    A full refund is issued if the session was already paid.
     """
-    subject = "Important: Your Counselor Has Cancelled Your Session"
+    subject = "Important: Your counselor cancelled your session"
+    safe_booking_id = html.escape(booking_id)
     if was_paid and refund_issued:
-        refund_note = (
-            "<p>A full refund has been processed and will appear in your account within 3–7 business days.</p>"
-        )
+        refund_note = '<p style="margin:0 0 12px;">A full refund is applicable and will be coordinated within 3–7 business days.</p>'
     elif was_paid and not refund_issued:
-        refund_note = (
-            "<p>Your refund could not be processed automatically. Our team will follow up with you shortly.</p>"
-        )
+        refund_note = '<p style="margin:0 0 12px;">Your refund could not be processed automatically. Our team will follow up shortly.</p>'
     else:
-        refund_note = (
-            "<p>Since payment had not been verified yet, no charge was finalized.</p>"
-        )
+        refund_note = '<p style="margin:0 0 12px;">Since payment had not been verified yet, no charge was finalized.</p>'
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Session Cancelled by Counselor</h2>
-        <p>We're sorry to inform you that your counselor has had to cancel your upcoming session.</p>
-        <p><strong>Booking ID:</strong> {booking_id}</p>
+    html_body = _render_email(
+        "Session cancelled by counselor",
+        f"""
+        <p style="margin:0 0 12px;">We are sorry to let you know that your counselor had to cancel your upcoming session.</p>
+        <p style="margin:0 0 16px;"><strong>Booking ID:</strong> <span style="font-family:monospace;">{safe_booking_id}</span></p>
         {refund_note}
-        <p>You may book a new session with any available counselor at your convenience.</p>
-        <p>We apologize for any inconvenience caused.</p>
-      </body>
-    </html>
-    """
+        {_email_button("Book Another Session", f"{settings.FRONTEND_URL.rstrip('/')}/counselors")}
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, client_email, subject, html_body)
 
 
@@ -261,20 +283,18 @@ async def send_admin_cancellation_alert(
     if not settings.ADMIN_EMAIL:
         return
         
-    subject = "Alert: Counselor Cancelled Session"
-
+    subject = "Alert: Counselor cancelled session"
     safe_counselor = html.escape(counselor_name)
     safe_client = html.escape(client_name)
+    safe_booking_id = html.escape(booking_id)
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Counselor Cancellation Alert</h2>
-        <p>Counselor <strong>{safe_counselor}</strong> has cancelled a session with client <strong>{safe_client}</strong>.</p>
-        <p><strong>Booking ID:</strong> {booking_id}</p>
-      </body>
-    </html>
-    """
+    html_body = _render_email(
+        "Counselor cancellation alert",
+        f"""
+        <p style="margin:0 0 12px;">Counselor <strong>{safe_counselor}</strong> cancelled a session with client <strong>{safe_client}</strong>.</p>
+        <p style="margin:0;"><strong>Booking ID:</strong> <span style="font-family:monospace;">{safe_booking_id}</span></p>
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, settings.ADMIN_EMAIL, subject, html_body)
 
 
@@ -287,19 +307,19 @@ async def send_session_reminder(
     Returns True on success, False if delivery failed.
     """
     time_label = "24 hours" if hours_before >= 24 else "1 hour"
-    subject = f"Reminder: Your Counseling Session is in {time_label}"
+    subject = f"Reminder: Your counseling session is in {time_label}"
+    safe_booking_id = html.escape(booking_id)
+    booking_url = f"{settings.FRONTEND_URL.rstrip('/')}/dashboard/bookings/{urllib.parse.quote(booking_id)}"
 
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Session Reminder</h2>
-        <p>This is a friendly reminder that your counseling session is coming up in <strong>{time_label}</strong>.</p>
-        <p><strong>Booking ID:</strong> {booking_id}</p>
-        <p>Please make sure you are in a quiet, private space before the session begins.</p>
-        <p>Your meeting link was included in your confirmation email. If you need assistance, contact support.</p>
-      </body>
-    </html>
-    """
+    html_body = _render_email(
+        f"Your session is in {time_label}",
+        f"""
+        <p style="margin:0 0 12px;">This is a friendly reminder that your counseling session begins in <strong>{time_label}</strong>.</p>
+        <p style="margin:0 0 16px;"><strong>Booking ID:</strong> <span style="font-family:monospace;">{safe_booking_id}</span></p>
+        <p style="margin:0 0 8px;">Find a quiet, private space before joining. Open your booking to view your Google Meet link:</p>
+        {_email_button("View Booking", booking_url)}
+        """,
+    )
     return await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
 
 
@@ -359,16 +379,15 @@ async def send_counselor_invite_email(email: str, invite_token: str) -> None:
         f"?token={urllib.parse.quote(invite_token)}&email={urllib.parse.quote(email)}"
     )
     safe_link = html.escape(link, quote=True)
-    html_body = f"""
-    <html>
-      <body>
-        <h2>Counselor Invitation</h2>
-        <p>You have been invited to join Alaga Counseling as a counselor.</p>
-        <p>Please click the link below to set up your account:</p>
-        <a href="{safe_link}">{safe_link}</a>
-      </body>
-    </html>
-    """
+    html_body = _render_email(
+        "Counselor invitation",
+        f"""
+        <p style="margin:0 0 12px;">You have been invited to join Alaga Counseling as a verified counselor.</p>
+        <p style="margin:0 0 8px;">Click the button below to set your password and complete your account setup:</p>
+        {_email_button("Accept Invitation", link)}
+        <p style="margin:0;font-size:12px;color:#525d66;word-break:break-all;">Or copy this link: <a href="{safe_link}" style="color:#175946;">{safe_link}</a></p>
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, email, subject, html_body)
 
 
@@ -377,17 +396,14 @@ async def send_password_reset_email(user_email: str, reset_token: str) -> None:
     subject = "Reset your Alaga password"
     link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={urllib.parse.quote(reset_token)}"
     safe_link = html.escape(link, quote=True)
-    html_body = f"""
-    <html>
-      <body style="font-family: sans-serif; color: #333;">
-        <h2>Password Reset Request</h2>
-        <p>We received a request to reset the password for your Alaga Counseling account.</p>
-        <p>Click the link below to choose a new password (valid for 15 minutes):</p>
-        <p><a href="{safe_link}">{safe_link}</a></p>
-        <p style="color:#888;font-size:12px;">
-          If you did not request a password reset, you can safely ignore this email.
-        </p>
-      </body>
-    </html>
-    """
+    html_body = _render_email(
+        "Reset your password",
+        f"""
+        <p style="margin:0 0 12px;">We received a request to reset the password for your Alaga Counseling account.</p>
+        <p style="margin:0 0 8px;">Click the button below to choose a new password (valid for 15 minutes):</p>
+        {_email_button("Reset Password", link)}
+        <p style="margin:0 0 12px;font-size:12px;color:#525d66;word-break:break-all;">Or copy this link: <a href="{safe_link}" style="color:#175946;">{safe_link}</a></p>
+        <p style="margin:0;font-size:12px;color:#6c767e;">If you did not request a password reset, you can safely ignore this email.</p>
+        """,
+    )
     await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)

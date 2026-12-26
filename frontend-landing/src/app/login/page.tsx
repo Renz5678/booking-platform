@@ -22,11 +22,13 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loginStage, setLoginStage] = useState<0 | 1 | 2 | 3>(0);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
+    setLoginStage(1);
 
     try {
       await api.post("/auth/login", {
@@ -34,23 +36,94 @@ function LoginForm() {
         password,
       });
 
+      setLoginStage(2);
       const me = await checkAuth();
 
-      if (safeRedirect) {
-        router.push(safeRedirect);
-      } else {
-        router.push(getDashboardPathForRole(me?.role));
-      }
+      setLoginStage(3);
+      const destination = safeRedirect || getDashboardPathForRole(me?.role);
+      router.push(destination);
     } catch (err) {
+      setLoginStage(0);
+      setIsLoading(false);
       if (err instanceof ApiError) {
         setError(err.message || "Invalid email or password.");
       } else {
         setError("Unable to sign in right now. Please try again.");
       }
-    } finally {
-      setIsLoading(false);
     }
   };
+
+  const progressSteps = [
+    { id: 1, label: "Verifying credentials" },
+    { id: 2, label: "Loading your account" },
+    { id: 3, label: "Opening your workspace" },
+  ];
+  const progressPercent =
+    loginStage === 1 ? 33 : loginStage === 2 ? 70 : loginStage === 3 ? 100 : 0;
+
+  if (loginStage > 0) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="rounded-[4px] border border-outline-variant bg-surface-bright p-8 sm:p-10 animate-fade-in"
+      >
+        <div className="text-center">
+          <span className="font-serif text-3xl text-primary">Alaga</span>
+          <h1 className="mt-3 font-serif text-2xl font-medium text-text-primary">
+            Signing you in…
+          </h1>
+          <p className="mt-1.5 text-sm text-text-secondary">
+            Preparing your private workspace.
+          </p>
+        </div>
+
+        <div className="mt-6 h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+          <div
+            className="h-full rounded-full bg-secondary transition-all duration-300 ease-out"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        <ul className="mt-6 space-y-3 text-sm">
+          {progressSteps.map((step) => {
+            const done = loginStage > step.id;
+            const active = loginStage === step.id;
+            return (
+              <li
+                key={step.id}
+                className={`flex items-center gap-3 transition-colors duration-200 ${
+                  done || active ? "text-text-primary" : "text-text-muted"
+                }`}
+              >
+                {done ? (
+                  <span
+                    aria-hidden="true"
+                    className="material-symbols-outlined text-[20px] text-secondary"
+                  >
+                    check_circle
+                  </span>
+                ) : active ? (
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-secondary border-t-transparent"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 rounded-full border border-outline-variant"
+                  />
+                )}
+                <span className={active ? "font-semibold" : "font-normal"}>
+                  {step.label}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">

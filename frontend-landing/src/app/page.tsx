@@ -118,7 +118,8 @@ export default function HomePage() {
                 <p className="mt-7 max-w-[48ch] text-body-lg text-on-surface-variant">
                   Connect with vetted, PRC-licensed Filipino counselors and
                   psychologists online. Read their clinical backgrounds, choose
-                  an hour in Manila Time, and meet one-on-one from home.
+                  an hour that fits your schedule, and meet one-on-one from
+                  home.
                 </p>
               </div>
 
@@ -126,15 +127,17 @@ export default function HomePage() {
                 <Link
                   href="/counselors"
                   data-fill
-                  className="btn-fill inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-on-primary"
+                  className="btn-fill arrow-relay inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-on-primary"
                 >
                   <span className="btn__fill" aria-hidden="true" />
                   <span>Browse Counselors</span>
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined text-[18px]"
-                  >
-                    arrow_forward
+                  <span className="arrow-relay-wrap" aria-hidden="true">
+                    <span className="material-symbols-outlined arrow-relay-out text-[18px]">
+                      arrow_forward
+                    </span>
+                    <span className="material-symbols-outlined arrow-relay-in text-[18px]">
+                      arrow_forward
+                    </span>
                   </span>
                 </Link>
 
@@ -169,9 +172,9 @@ export default function HomePage() {
                   <dd className="font-semibold text-primary">PRC-Licensed</dd>
                 </div>
                 <div className="flex items-center justify-between py-3">
-                  <dt className="text-on-surface-variant">Scheduling</dt>
-                  <dd className="font-semibold text-primary tabular-nums">
-                    Manila (UTC+8)
+                  <dt className="text-on-surface-variant">Format</dt>
+                  <dd className="font-semibold text-primary">
+                    Online (Google Meet)
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-3">

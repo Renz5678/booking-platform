@@ -190,14 +190,18 @@ async def add_event_to_calendar(
         },
     }
 
-    # Include Meet link as a hangout link if available
+    # Google Calendar API treats hangoutLink as read-only; place the Meet link in location & description.
     if meet_link:
-        event_data["hangoutLink"] = meet_link
+        event_data["location"] = meet_link
 
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.post(url, json=event_data, headers=headers)
         if response.status_code not in (200, 201):
-            logger.error("Failed to add event to user calendar: %s", response.text)
+            logger.error(
+                "Failed to add event to user calendar (status %s): %s",
+                response.status_code,
+                response.text,
+            )
             return None
         return response.json().get("id")
 
@@ -214,7 +218,7 @@ async def delete_calendar_event(refresh_token: str | None, event_id: str) -> Non
 
 async def update_calendar_event(
     refresh_token: str | None, event_id: str, new_start: datetime, new_end: datetime
-) -> None:
+) -> bool:
     access_token = await get_google_access_token(refresh_token)
     url = f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{event_id}"
     headers = {
@@ -231,5 +235,12 @@ async def update_calendar_event(
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.patch(url, json=event_data, headers=headers)
         if response.status_code != 200:
-            logger.error("Failed to update Google Calendar event %s: %s", event_id, response.text)
+            logger.error(
+                "Failed to update Google Calendar event %s (status %s): %s",
+                event_id,
+                response.status_code,
+                response.text,
+            )
+            return False
+        return True
 

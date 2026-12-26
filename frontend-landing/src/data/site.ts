@@ -22,7 +22,7 @@ export const site = {
   description:
     "Confidential 1-on-1 online therapy with PRC-licensed Filipino counselors and psychologists, scheduled in Philippine Time.",
   hotline: "1553",
-  email: "care@alaga.ph",
+  email: "counseling858@gmail.com",
   privacyLaw: "RA 10173",
 };
 
@@ -50,9 +50,9 @@ export const careSteps = [
   },
   {
     index: "02",
-    title: "Pick an open hour in Manila Time",
-    body: "Sign in to view live weekly slots in UTC+8, select a 60-minute window that fits your day, and share brief intake notes privately.",
-    detail: "Live UTC+8 availability",
+    title: "Pick an open hour",
+    body: "Sign in to view live weekly slots, select a 60-minute window that fits your day, and share brief intake notes privately.",
+    detail: "Live availability",
   },
   {
     index: "03",

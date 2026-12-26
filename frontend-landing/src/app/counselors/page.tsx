@@ -361,7 +361,7 @@ function CounselorsContent() {
           </h1>
           <p className="mt-3 min-h-[48px] text-body-md text-text-secondary">
             Browse PRC-licensed mental health professionals. Sessions are
-            &#8369;1,500 per hour in Manila Time (UTC+8).{" "}
+            &#8369;1,500 per hour.{" "}
             {!user && (
               <span>
                 <Link

@@ -15,10 +15,10 @@
    - Scores: Originality 4, Fit 5, Feasibility 5, Portability 2.
 2. **The Intake Notebook (Process Metaphor):** Structured like a linen-bound clinical notebook with ruled margins and handwritten annotations.
    - Scores: Originality 4, Fit 4, Feasibility 4, Portability 3.
-3. **Manila Time / Hours of Quiet (Place & Culture):** Anchored to a live Manila Time (UTC+8) dial mapping open session hours across the day.
+3. **Hours of Quiet (Place & Culture):** Anchored to session hours across the day.
    - Scores: Originality 4, Fit 4, Feasibility 3, Portability 2.
 
-**Selected:** Concept 1 (*The Quiet Room / Pag-aalaga*), borrowing the live Manila Time (UTC+8) indicator from Concept 3 for the architectural corner frame and footer colophon.
+**Selected:** Concept 1 (*The Quiet Room / Pag-aalaga*).
 
 ### Concept Card
 - **Idea:** *Alaga* means tending with care: the site is a quiet, sunlit room where a soft breathing light responds to your scroll and counselors are introduced by name and voice rather than stacked in generic SaaS cards.
@@ -26,7 +26,7 @@
 - **Signature:** **The Quiet Room Field + Interactive Counselor Index** — a single scroll-and-pointer-driven ambient light/horizon field (with subtle idle breathing) paired with a tactile full-width counselor index where hovering or focusing a practitioner's row reveals their clinical portrait, focus areas, and session details in a poised preview frame (inline on mobile).
 - **Emotion:** Calm, grounded, human—like stepping out of noisy traffic into a quiet room where someone is ready to listen.
 - **Motion verb:** *Breathe and settle* (`expo.out` 0.9–1.2s entrances, `power3.out` 0.35s hovers, gentle continuous idle breath on the single GSAP ticker).
-- **Screenshot:** The asymmetric hero composition with large `Zodiak` + `Host Grotesk` display typography, architectural hairline framing, live Manila Time (UTC+8) stamp, and zero gradient blobs or SaaS pill clutter.
+- **Screenshot:** The asymmetric hero composition with large `Fraunces` + `DM Sans` display typography, architectural hairline framing, and zero gradient blobs or SaaS pill clutter.
 
 ---
 
@@ -43,8 +43,8 @@
 - `curtain`: `#111A22` (ink curtain for route transitions)
 
 ### Typography
-- **Display & Reflections:** `Zodiak` (Fontshare) — sharp contemporary serif with expressive, humane italics (`font-serif`).
-- **UI, Structure & Body:** `Host Grotesk` (Google Fonts) — clean, slightly humanist neo-grotesk (`font-sans`).
+- **Display & Reflections:** `Fraunces` (Google Fonts, SOFT/WONK axes) — warm variable serif with expressive italics (`font-serif`).
+- **UI, Structure & Body:** `DM Sans` (Google Fonts) — clean, humanist neo-grotesk (`font-sans`).
 - **Fluid Scale:**
   - `--t-mega`: `clamp(3.25rem, 1.5rem + 7.2vw, 7.25rem)` (leading `0.94`, tracking `-0.035em`)
   - `--t-xl`: `clamp(2.25rem, 1.4rem + 3.2vw, 4rem)` (leading `1.02`, tracking `-0.025em`)
@@ -61,7 +61,7 @@
   3. **Counselor Index (Interactive Index List):** Full-width hairline rows (`Name` · `Credential` · `Focus` · `Action`) with floating/pinned preview portrait on desktop, inline portrait cards on mobile.
   4. **How Care Unfolds (Asymmetric Ledger):** Left sticky chapter summary (cols 1–4) + right 3-part numbered sequence (cols 6–12) separated by hairline rules, not identical rounded cards.
   5. **About / Sanctuary Manifesto (Split Frame):** Narrative manifesto + 2x2 architectural spec table with crisp hairlines.
-  6. **Footer (Finale):** Giant `Alaga` wordmark, Manila Time (UTC+8) + 24/7 Crisis Hotline `1553`, Explore & Legal columns, colophon.
+  6. **Footer (Finale):** Giant `Alaga` wordmark, 24/7 Crisis Hotline `1553`, Explore & Legal columns, colophon.
 
 ### Shape & Motion Language
 - **Radius rule:** Sharp architectural `2px`–`4px` for structural frames and hairlines; `9999px` pill reserved strictly for primary action buttons and status tags.

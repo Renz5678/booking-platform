@@ -8,7 +8,7 @@ import { Motion } from "@/components/Motion";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { site } from "@/data/site";
-import { hostGrotesk, zodiak } from "./fonts";
+import { dmSans, fraunces } from "./fonts";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -53,7 +53,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${hostGrotesk.variable} ${zodiak.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${fraunces.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

@@ -202,7 +202,7 @@ function CounselorAvailabilityContent() {
                 )}
               </div>
               <p className="mt-1 text-sm text-text-secondary tabular-nums">
-                Set your recurring weekly hours in Philippine Time (UTC+8).{" "}
+                Set your recurring weekly hours in Philippine Time.{" "}
                 <strong className="text-text-primary">
                   {selectedSlots.size} open{" "}
                   {selectedSlots.size === 1 ? "hour" : "hours"} / week

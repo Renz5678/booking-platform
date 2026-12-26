@@ -5,6 +5,7 @@ import { FormEvent, useState } from "react";
 import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
 import { getCaptchaToken } from "@/lib/captcha";
+import { site } from "@/data/site";
 
 export default function ContactPage() {
   const { toast } = useToast();
@@ -74,10 +75,10 @@ export default function ContactPage() {
                   reply within one business day.
                 </p>
                 <a
-                  href="mailto:care@alaga.ph"
+                  href={`mailto:${site.email}`}
                   className="mt-2 inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-1.5 text-sm font-semibold text-secondary underline"
                 >
-                  care@alaga.ph
+                  {site.email}
                 </a>
               </div>
 

@@ -44,19 +44,41 @@ def upgrade() -> None:
             sa.Column("google_calendar_id", sa.String(), nullable=True),
         )
 
-    contact_cols = {col["name"] for col in inspector.get_columns("contact_messages")}
-    if "is_read" not in contact_cols:
-        op.add_column(
+    if not inspector.has_table("contact_messages"):
+        op.create_table(
             "contact_messages",
+            sa.Column("id", sa.String(), nullable=False),
+            sa.Column("name", sa.String(), nullable=False),
+            sa.Column("email", sa.String(), nullable=False),
+            sa.Column("message", sa.Text(), nullable=False),
             sa.Column(
                 "is_read",
                 sa.Boolean(),
                 nullable=False,
                 server_default=sa.false(),
             ),
+            sa.Column(
+                "created_at",
+                sa.DateTime(timezone=True),
+                nullable=True,
+                server_default=sa.func.now(),
+            ),
+            sa.PrimaryKeyConstraint("id"),
         )
-    if "subject" in contact_cols:
-        op.drop_column("contact_messages", "subject")
+    else:
+        contact_cols = {col["name"] for col in inspector.get_columns("contact_messages")}
+        if "is_read" not in contact_cols:
+            op.add_column(
+                "contact_messages",
+                sa.Column(
+                    "is_read",
+                    sa.Boolean(),
+                    nullable=False,
+                    server_default=sa.false(),
+                ),
+            )
+        if "subject" in contact_cols:
+            op.drop_column("contact_messages", "subject")
 
     booking_cols = {col["name"] for col in inspector.get_columns("bookings")}
     if "client_google_calendar_event_id" not in booking_cols:
@@ -128,14 +150,15 @@ def downgrade() -> None:
     if "client_google_calendar_event_id" in booking_cols:
         op.drop_column("bookings", "client_google_calendar_event_id")
 
-    contact_cols = {col["name"] for col in inspector.get_columns("contact_messages")}
-    if "subject" not in contact_cols:
-        op.add_column(
-            "contact_messages",
-            sa.Column("subject", sa.String(), nullable=False, server_default=""),
-        )
-    if "is_read" in contact_cols:
-        op.drop_column("contact_messages", "is_read")
+    if inspector.has_table("contact_messages"):
+        contact_cols = {col["name"] for col in inspector.get_columns("contact_messages")}
+        if "subject" not in contact_cols:
+            op.add_column(
+                "contact_messages",
+                sa.Column("subject", sa.String(), nullable=False, server_default=""),
+            )
+        if "is_read" in contact_cols:
+            op.drop_column("contact_messages", "is_read")
 
     counselor_cols = {col["name"] for col in inspector.get_columns("counselor_profiles")}
     if "google_calendar_id" in counselor_cols:

@@ -130,6 +130,10 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .font-serif {
+    font-variation-settings: "SOFT" 100, "WONK" 1;
+  }
+
   .text-headline-xl,
   .font-headline-xl {
     font-family: var(--font-serif);
@@ -441,6 +445,44 @@ html.lenis body {
 }
 .animate-scale-in {
   animation: scaleIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 4. Arrow relay: navigation arrow slides out and identical arrow enters from opposite side */
+.arrow-relay-wrap {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  width: 1.125rem;
+  height: 1.125rem;
+  align-items: center;
+  justify-content: center;
+}
+.arrow-relay-out,
+.arrow-relay-in {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+.arrow-relay-in {
+  position: absolute;
+  transform: translateX(-110%);
+  opacity: 0;
+}
+@media (hover: hover) {
+  .arrow-relay:hover .arrow-relay-out {
+    transform: translateX(110%);
+    opacity: 0;
+  }
+  .arrow-relay:hover .arrow-relay-in {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.arrow-relay:focus-visible .arrow-relay-out {
+  transform: translateX(110%);
+  opacity: 0;
+}
+.arrow-relay:focus-visible .arrow-relay-in {
+  transform: translateX(0);
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -778,3 +778,72 @@ async def reschedule_booking(
             logger.error("Failed to update client Google Calendar event for booking %s: %s", booking_id, e)
 
     return booking
+
+
+@router.post("/{booking_id}/sync-calendar")
+@limiter.limit("10/minute")
+async def sync_client_calendar(
+    request: Request,
+    booking_id: str,
+    current_user: User = Depends(require_role(["client"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """Creates or updates this confirmed booking on the client's connected Google Calendar."""
+    from app.services.calendar_service import add_event_to_calendar
+
+    result = await db.execute(
+        select(Booking)
+        .options(selectinload(Booking.client))
+        .where(Booking.id == booking_id)
+        .with_for_update()
+    )
+    booking = result.scalar_one_or_none()
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.client_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to sync this booking")
+    if booking.status != BookingStatus.confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail="Only confirmed bookings can be synced to Google Calendar.",
+        )
+
+    client_refresh = _resolve_client_refresh_token(booking.client)
+    if not (booking.client and booking.client.google_calendar_connected and client_refresh):
+        raise HTTPException(
+            status_code=400,
+            detail="Connect your Google Calendar from the dashboard first.",
+        )
+
+    if booking.client_google_calendar_event_id:
+        try:
+            updated = await update_calendar_event(
+                client_refresh,
+                booking.client_google_calendar_event_id,
+                booking.scheduled_start,
+                booking.scheduled_end,
+            )
+            if updated:
+                return {"msg": "Booking synced to your Google Calendar.", "event_id": booking.client_google_calendar_event_id}
+        except Exception as e:
+            logger.error("Failed to update client calendar event for %s: %s", booking_id, e)
+
+    try:
+        event_id = await add_event_to_calendar(
+            summary="Counseling Session",
+            start_time=booking.scheduled_start,
+            end_time=booking.scheduled_end,
+            booking_id=booking.id,
+            meet_link=booking.meeting_link,
+            refresh_token=client_refresh,
+        )
+    except Exception as e:
+        logger.error("Failed to create client calendar event for %s: %s", booking_id, e)
+        raise HTTPException(status_code=502, detail="Could not reach Google Calendar right now.")
+
+    if not event_id:
+        raise HTTPException(status_code=502, detail="Failed to sync booking to Google Calendar.")
+
+    booking.client_google_calendar_event_id = event_id
+    await db.commit()
+    return {"msg": "Booking added to your Google Calendar.", "event_id": event_id}

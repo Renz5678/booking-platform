@@ -256,7 +256,7 @@ export default function CounselorProfilePage() {
                 </span>
               </div>
               <p className="mt-1 text-xs text-text-secondary">
-                All session times are shown in Philippine Time (UTC+8).
+                All session times are shown in Philippine Time.
               </p>
 
               {authLoading ? (

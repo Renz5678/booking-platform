@@ -11,6 +11,7 @@ import { useToast } from "@/context/ToastContext";
 import { api, ApiError, API_BASE_URL } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { isBookingPast } from "@/lib/bookingTime";
+import { site } from "@/data/site";
 import {
   getSafeHttpUrl,
   getSafeImageSrc,
@@ -51,6 +52,7 @@ export default function ClientBookingDetailPage() {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [syncingCalendar, setSyncingCalendar] = useState(false);
   const [showReschedule, setShowReschedule] = useState(false);
   const [qrImgError, setQrImgError] = useState(false);
   const [proofImgError, setProofImgError] = useState(false);
@@ -58,6 +60,26 @@ export default function ClientBookingDetailPage() {
   const loadBooking = useCallback(() => {
     setReloadTick((t) => t + 1);
   }, []);
+
+  const handleSyncCalendar = async () => {
+    setSyncingCalendar(true);
+    try {
+      const res = await api.post<{ msg?: string }>(
+        `/bookings/${encodeURIComponent(bookingId)}/sync-calendar`,
+        {}
+      );
+      toast.success(res?.msg || "Synced to your Google Calendar.");
+      loadBooking();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Unable to sync with Google Calendar right now.";
+      toast.error(msg);
+    } finally {
+      setSyncingCalendar(false);
+    }
+  };
 
   useEffect(() => {
     if (user?.role !== "client") return;
@@ -278,6 +300,28 @@ export default function ClientBookingDetailPage() {
                               </span>
                               <span>Add to Calendar</span>
                             </a>
+                            {user?.google_calendar_connected && (
+                              <button
+                                type="button"
+                                disabled={syncingCalendar}
+                                onClick={handleSyncCalendar}
+                                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted disabled:opacity-50"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`material-symbols-outlined text-[16px] ${
+                                    syncingCalendar ? "animate-spin" : ""
+                                  }`}
+                                >
+                                  sync
+                                </span>
+                                <span>
+                                  {syncingCalendar
+                                    ? "Syncing…"
+                                    : "Resync Google Calendar"}
+                                </span>
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -462,10 +506,10 @@ export default function ClientBookingDetailPage() {
                             Your counselor hasn&apos;t added their GCash
                             details yet. Please check back shortly or contact{" "}
                             <a
-                              href="mailto:care@alaga.ph"
+                              href={`mailto:${site.email}`}
                               className="font-semibold text-primary hover:underline"
                             >
-                              care@alaga.ph
+                              {site.email}
                             </a>{" "}
                             for payment instructions.
                           </p>
