@@ -20,8 +20,9 @@ export function isAuthRoute(pathname: string | null): boolean {
   );
 }
 
-export function isDashboardChromeRoute(pathname: string | null): boolean {
-  return isWorkspaceRoute(pathname);
+export function getSafeRedirectPath(raw: string | null): string | null {
+  if (!raw) return null;
+  return /^\/(?![/\\])[^\r\n\\]*$/.test(raw) ? raw : null;
 }
 
 export function getDashboardPathForRole(role?: string | null): string {
@@ -44,7 +45,27 @@ export function getTimeBasedGreeting(): string {
 
 export function getInitials(name?: string | null): string {
   if (!name) return "U";
-  const parts = name.trim().split(/\s+/);
+  const withoutCredentials = name.split(",")[0].trim();
+  const honorifics = new Set([
+    "dr",
+    "mr",
+    "ms",
+    "mrs",
+    "mx",
+    "prof",
+    "sir",
+    "maam",
+    "ma'am",
+    "engr",
+    "atty",
+  ]);
+  const parts = withoutCredentials
+    .split(/\s+/)
+    .filter((part) => {
+      const normalized = part.replace(/\.+$/g, "").toLowerCase();
+      return normalized.length > 0 && !honorifics.has(normalized);
+    });
+  if (parts.length === 0) return withoutCredentials.slice(0, 2).toUpperCase() || "U";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }

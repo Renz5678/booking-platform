@@ -8,7 +8,12 @@ import { DetailPageSkeleton } from "@/components/ui/LoadingState";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { getInitials } from "@/lib/routes";
+import { getSafeHttpUrl } from "@/lib/safeUrl";
 import type { CounselorProfile } from "@/types";
+
+function toManilaIsoDate(d: Date): string {
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+}
 
 function formatHourLabel(hour: number): string {
   const suffix = hour >= 12 ? "PM" : "AM";
@@ -26,10 +31,10 @@ export default function CounselorProfilePage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
-    const today = new Date();
-    return today.toISOString().split("T")[0];
-  });
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    toManilaIsoDate(new Date())
+  );
+  const [autoPickedDate, setAutoPickedDate] = useState(false);
   const [slots, setSlots] = useState<string[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
 
@@ -60,6 +65,34 @@ export default function CounselorProfilePage() {
     const loadSlots = async () => {
       setLoadingSlots(true);
       try {
+        if (!autoPickedDate) {
+          const endDate = new Date();
+          endDate.setDate(endDate.getDate() + 13);
+          const endIso = toManilaIsoDate(endDate);
+          const rangeRes = await api.get<
+            Record<string, { available?: string[]; occupied?: string[] }>
+          >(
+            `/availability/${counselorId}/slots?start_date=${selectedDate}&end_date=${endIso}&duration=60`
+          );
+          if (!active) return;
+          const todaySlots = rangeRes?.[selectedDate]?.available || [];
+          if (todaySlots.length > 0) {
+            setSlots(todaySlots);
+            setAutoPickedDate(true);
+            return;
+          }
+          const firstOpenEntry = Object.entries(rangeRes || {})
+            .sort(([a], [b]) => a.localeCompare(b))
+            .find(([, dayData]) => (dayData?.available?.length || 0) > 0);
+          setAutoPickedDate(true);
+          if (firstOpenEntry) {
+            setSelectedDate(firstOpenEntry[0]);
+            setSlots(firstOpenEntry[1]?.available || []);
+            return;
+          }
+          setSlots([]);
+          return;
+        }
         const res = await api.get<
           Record<string, { available?: string[]; occupied?: string[] }>
         >(
@@ -76,13 +109,14 @@ export default function CounselorProfilePage() {
     return () => {
       active = false;
     };
-  }, [user, authLoading, counselorId, selectedDate]);
+  }, [user, authLoading, counselorId, selectedDate, autoPickedDate]);
 
   const upcomingDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    const iso = d.toISOString().split("T")[0];
+    const iso = toManilaIsoDate(d);
     const label = d.toLocaleDateString("en-US", {
+      timeZone: "Asia/Manila",
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -130,7 +164,7 @@ export default function CounselorProfilePage() {
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <Link
           href="/counselors"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1 py-0.5"
+          className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 text-sm font-medium text-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded px-1 py-0.5"
         >
           <span
             aria-hidden="true"
@@ -144,16 +178,16 @@ export default function CounselorProfilePage() {
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Profile Details */}
           <div className="space-y-6 lg:col-span-7">
-            <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-6 sm:p-8 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6 sm:p-8">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                {counselor.photo_url ? (
+                {getSafeHttpUrl(counselor.photo_url) ? (
                   <img
-                    src={counselor.photo_url}
+                    src={getSafeHttpUrl(counselor.photo_url)!}
                     alt={fullName}
-                    className="h-20 w-20 rounded-full object-cover border border-border-subtle"
+                    className="h-20 w-20 rounded-full object-cover border border-outline-variant"
                   />
                 ) : (
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary-light font-serif text-2xl font-semibold text-primary">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-secondary-container font-serif text-2xl font-medium text-secondary">
                     {getInitials(fullName)}
                   </div>
                 )}
@@ -163,7 +197,7 @@ export default function CounselorProfilePage() {
                     {fullName}
                   </h1>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-medium">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary-light px-3 py-1 text-primary">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container px-3 py-1 text-secondary">
                       <span
                         aria-hidden="true"
                         className="material-symbols-outlined text-[14px]"
@@ -171,6 +205,9 @@ export default function CounselorProfilePage() {
                         verified
                       </span>
                       PRC-Verified Practitioner
+                    </span>
+                    <span className="rounded-full border border-outline-variant bg-background px-3 py-1 text-text-primary tabular-nums">
+                      &#8369;1,500 / 60 min
                     </span>
                   </div>
                 </div>
@@ -209,19 +246,24 @@ export default function CounselorProfilePage() {
 
           {/* Book a Session Panel */}
           <div className="lg:col-span-5">
-            <div className="sticky top-[calc(var(--crisis-banner-h,0px)+5.5rem)] rounded-3xl border border-border-subtle bg-surface-elevated p-6 shadow-ambient">
-              <h2 className="font-serif text-xl font-medium text-text-primary">
-                Book a Session
-              </h2>
+            <div className="sticky top-[calc(var(--crisis-banner-h,0px)+5.5rem)] rounded-[4px] border border-outline-variant bg-surface-bright p-6">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-serif text-xl font-medium text-text-primary">
+                  Book a Session
+                </h2>
+                <span className="text-sm font-semibold text-secondary tabular-nums">
+                  &#8369;1,500 / 60 min
+                </span>
+              </div>
               <p className="mt-1 text-xs text-text-secondary">
                 All session times are shown in Philippine Time (UTC+8).
               </p>
 
               {authLoading ? (
-                <div className="mt-5 h-44 animate-pulse rounded-2xl bg-surface-muted" />
+                <div className="mt-5 h-44 animate-pulse rounded-[4px] bg-surface-muted" />
               ) : !user ? (
-                <div className="mt-5 rounded-2xl border border-border-subtle bg-background p-5 text-center">
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-primary-light text-primary">
+                <div className="mt-5 rounded-[4px] border border-outline-variant bg-background p-5 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-secondary-container text-secondary">
                     <span
                       aria-hidden="true"
                       className="material-symbols-outlined text-[22px]"
@@ -241,7 +283,7 @@ export default function CounselorProfilePage() {
                       href={`/login?redirect=${encodeURIComponent(
                         `/counselors/${counselor.id}`
                       )}`}
-                      className="inline-flex min-h-[44px] sm:min-h-[38px] w-full items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="inline-flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-center rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                     >
                       Sign In to Book
                     </Link>
@@ -249,14 +291,14 @@ export default function CounselorProfilePage() {
                       href={`/signup?redirect=${encodeURIComponent(
                         `/counselors/${counselor.id}`
                       )}`}
-                      className="inline-flex min-h-[44px] sm:min-h-[38px] w-full items-center justify-center rounded-xl border border-border-subtle bg-surface-elevated px-4 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="inline-flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                     >
                       Create Free Account
                     </Link>
                   </div>
                 </div>
               ) : user.role !== "client" ? (
-                <div className="mt-5 rounded-2xl border border-border-subtle bg-background p-5 text-sm text-text-secondary">
+                <div className="mt-5 rounded-[4px] border border-outline-variant bg-background p-5 text-sm text-text-secondary">
                   You are signed in with a{" "}
                   <strong className="capitalize text-text-primary">
                     {user.role}
@@ -342,7 +384,7 @@ export default function CounselorProfilePage() {
                         `/counselors?counselor=${counselor.id}&date=${selectedDate}`
                       )
                     }
-                    className="inline-flex min-h-[44px] sm:min-h-[38px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="inline-flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                   >
                     <span>Open Weekly Booking Calendar</span>
                     <span

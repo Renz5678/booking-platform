@@ -17,16 +17,22 @@ def _validate_signup_email(v: str) -> str:
     return assert_non_disposable_email(v)
 
 
+def _strip_text(v: str) -> str:
+    return v.strip()
+
+
 def _check_password_strength(v: str) -> str:
     """
-    Enforce a strong password policy:
-      - At least 8 characters
+    Enforce a strong password policy within bcrypt's 72-byte limit:
+      - At least 8 characters and at most 72 UTF-8 bytes
       - At least one uppercase letter
       - At least one lowercase letter
       - At least one digit
     """
     if len(v) < 8:
         raise ValueError("Password must be at least 8 characters long")
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("Password must be at most 72 bytes")
     if not re.search(r"[A-Z]", v):
         raise ValueError("Password must contain at least one uppercase letter")
     if not re.search(r"[a-z]", v):
@@ -45,7 +51,7 @@ class UserCreate(BaseModel):
 
     full_name: str = Field(..., min_length=2, max_length=100)
     email: EmailStr
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=8, max_length=72)
 
     # Honeypot field — bots often auto-fill hidden fields.
     # Real users will never see or fill this (the frontend hides it via CSS).
@@ -55,6 +61,11 @@ class UserCreate(BaseModel):
     # CAPTCHA token from the frontend (e.g., reCAPTCHA v3 or hCaptcha).
     # Validated server-side in the auth router before the account is created.
     captcha_token: str | None = Field(default=None, max_length=4096)
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def strip_full_name(cls, v: str) -> str:
+        return _strip_text(v) if isinstance(v, str) else v
 
     @field_validator("email")
     @classmethod
@@ -71,7 +82,7 @@ class UserLogin(BaseModel):
     """Schema for the user login request body."""
 
     email: EmailStr
-    password: str
+    password: str = Field(..., max_length=72)
 
     @field_validator("email")
     @classmethod
@@ -99,6 +110,11 @@ class CounselorInviteRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(..., min_length=2, max_length=100)
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def strip_full_name(cls, v: str) -> str:
+        return _strip_text(v) if isinstance(v, str) else v
+
     @field_validator("email")
     @classmethod
     def normalize_email(cls, v: str) -> str:
@@ -108,7 +124,7 @@ class CounselorInviteRequest(BaseModel):
 class AcceptInviteRequest(BaseModel):
     token: str = Field(..., min_length=10, max_length=256)
     email: EmailStr
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=8, max_length=72)
 
     @field_validator("email")
     @classmethod
@@ -124,10 +140,15 @@ class AcceptInviteRequest(BaseModel):
 class UserUpdateProfileRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def strip_full_name(cls, v: str) -> str:
+        return _strip_text(v) if isinstance(v, str) else v
+
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str = Field(..., min_length=8)
+    current_password: str = Field(..., max_length=72)
+    new_password: str = Field(..., min_length=8, max_length=72)
 
     @field_validator("new_password")
     @classmethod
@@ -138,7 +159,7 @@ class ChangePasswordRequest(BaseModel):
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
     website: str | None = None
-    captcha_token: str | None = None
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
     @field_validator("email")
     @classmethod
@@ -148,9 +169,9 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=20, max_length=128)
-    new_password: str = Field(..., min_length=8, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=72)
     website: str | None = None
-    captcha_token: str | None = None
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
     @field_validator("new_password")
     @classmethod

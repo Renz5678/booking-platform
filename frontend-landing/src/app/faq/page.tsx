@@ -113,10 +113,7 @@ export default function FaqPage() {
     <div className="bg-background py-14 sm:py-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
-          <span className="text-label-md uppercase tracking-wider text-primary">
-            Help &amp; Guidance
-          </span>
-          <h1 className="mt-2 font-serif text-headline-xl text-text-primary">
+          <h1 className="font-serif text-headline-xl text-text-primary">
             Frequently Asked Questions
           </h1>
           <p className="mt-3 text-body-md text-text-secondary">
@@ -142,8 +139,8 @@ export default function FaqPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search questions (e.g., payment, privacy, reschedule)…"
-              className="w-full rounded-xl border border-border-subtle bg-surface-elevated py-3 pl-11 pr-4 text-sm text-text-primary placeholder:text-text-muted shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              placeholder="Search questions (e.g. GCash, reschedule)…"
+              className="w-full rounded-[4px] border border-outline-variant bg-surface-bright py-3 pl-11 pr-4 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
         </div>
@@ -155,19 +152,19 @@ export default function FaqPage() {
               {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="h-16 animate-pulse rounded-2xl border border-border-subtle bg-surface-elevated"
+                  className="h-16 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright"
                 />
               ))}
             </div>
           ) : filteredFaqs.length === 0 ? (
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-8 text-center">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-8 text-center">
               <p className="text-sm font-medium text-text-primary">
                 No questions matched &ldquo;{searchQuery}&rdquo;.
               </p>
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="mt-3 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+                className="mt-3 inline-flex min-h-[44px] sm:min-h-[32px] items-center text-sm font-semibold text-secondary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
               >
                 Clear search
               </button>
@@ -179,7 +176,7 @@ export default function FaqPage() {
               return (
                 <div
                   key={`${faq.question}-${idx}`}
-                  className="overflow-hidden rounded-2xl border border-border-subtle bg-surface-elevated shadow-ambient transition-shadow hover:shadow-ambient-hover"
+                  className="overflow-hidden rounded-[4px] border border-outline-variant bg-surface-bright"
                 >
                   <button
                     type="button"
@@ -215,7 +212,7 @@ export default function FaqPage() {
         </div>
 
         {/* Support CTA */}
-        <div className="mt-12 rounded-2xl border border-border-subtle bg-secondary-container/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="mt-12 rounded-[4px] border border-outline-variant bg-secondary-container/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h2 className="font-serif text-xl font-medium text-text-primary">
               Still have questions?
@@ -227,13 +224,13 @@ export default function FaqPage() {
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link
               href="/contact"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Contact Us
             </Link>
             <Link
               href="/counselors"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border-subtle bg-surface-elevated px-5 py-2.5 text-sm font-semibold text-text-primary transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-surface-muted active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-outline-variant bg-surface-bright px-5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Browse Counselors
             </Link>

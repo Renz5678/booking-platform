@@ -28,7 +28,7 @@ from app.schemas.user import (
 from app.services.auth_service import (
     create_access_token,
     create_refresh_token,
-    decode_refresh_token,
+    decode_refresh_payload,
     get_password_fingerprint,
     get_password_hash,
     hash_reset_token,
@@ -142,33 +142,36 @@ async def signup(
 @limiter.limit("5/15minute")
 async def verify_otp(request: Request, data: OTPVerify, db: AsyncSession = Depends(get_db)):
     """Verify a user's email address using the 6-digit OTP."""
-    result = await db.execute(select(User).where(User.email == data.email))
+    result = await db.execute(
+        select(User).where(User.email == data.email).with_for_update()
+    )
     user = result.scalar_one_or_none()
 
-    if not user:
-        raise HTTPException(status_code=400, detail="Invalid or expired verification code")
-
-    if user.is_verified:
-        return {"msg": "Email already verified"}
-
-    if not user.verification_otp or not secrets.compare_digest(user.verification_otp, data.otp):
-        user.failed_login_attempts += 1
-        if user.failed_login_attempts >= 5:
-            user.verification_otp = None
-            user.verification_otp_expires_at = None
-        await db.commit()
+    if not user or user.is_verified:
         raise HTTPException(status_code=400, detail="Invalid or expired verification code")
 
     now = datetime.now(timezone.utc)
     expires_at = _as_utc(user.verification_otp_expires_at)
 
-    if not expires_at or expires_at < now:
-        raise HTTPException(status_code=400, detail="OTP has expired")
+    otp_valid = (
+        bool(user.verification_otp)
+        and bool(expires_at)
+        and expires_at >= now
+        and secrets.compare_digest(user.verification_otp, data.otp)
+    )
+    if not otp_valid:
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= 5:
+            # Keep verification_otp_expires_at intact so resend_otp's cooldown still holds.
+            user.verification_otp = None
+        await db.commit()
+        raise HTTPException(status_code=400, detail="Invalid or expired verification code")
 
     user.is_verified = True
     user.verification_otp = None
     user.verification_otp_expires_at = None
     user.failed_login_attempts = 0
+    user.locked_until = None
     await db.commit()
 
     return {"msg": "Email successfully verified"}
@@ -192,12 +195,20 @@ async def resend_otp(
     user = result.scalar_one_or_none()
 
     if user and not user.is_verified:
-        otp = f"{secrets.randbelow(1000000):06d}"
-        user.verification_otp = otp
-        user.verification_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
-        user.failed_login_attempts = 0
-        await db.commit()
-        background_tasks.add_task(send_verification_email, user.email, otp)
+        now = datetime.now(timezone.utc)
+        existing_expiry = _as_utc(user.verification_otp_expires_at)
+        # 60-second per-account cooldown prevents inbox bombing across rotated IPs.
+        cooldown_passed = (
+            not existing_expiry
+            or existing_expiry <= now + timedelta(minutes=14)
+        )
+        if cooldown_passed:
+            otp = f"{secrets.randbelow(1000000):06d}"
+            user.verification_otp = otp
+            user.verification_otp_expires_at = now + timedelta(minutes=15)
+            user.failed_login_attempts = 0
+            await db.commit()
+            background_tasks.add_task(send_verification_email, user.email, otp)
 
     return {
         "msg": "If an unverified account with that email exists, a new verification code has been sent."
@@ -213,7 +224,13 @@ async def accept_invite(
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
 
-    if not user or not user.invite_token or not secrets.compare_digest(user.invite_token, data.token):
+    if (
+        not user
+        or not user.invite_token
+        or not secrets.compare_digest(
+            user.invite_token, hash_reset_token(data.token.strip())
+        )
+    ):
         raise HTTPException(status_code=400, detail="Invalid token or email")
 
     now = datetime.now(timezone.utc)
@@ -226,6 +243,8 @@ async def accept_invite(
     user.is_verified = True
     user.invite_token = None
     user.invite_token_expires_at = None
+    user.failed_login_attempts = 0
+    user.locked_until = None
     
     await db.commit()
     return {"msg": "Invite accepted. You can now log in."}
@@ -240,19 +259,23 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     """Login and set a JWT cookie."""
-    result = await db.execute(select(User).where(User.email == login_data.email))
+    result = await db.execute(
+        select(User).where(User.email == login_data.email).with_for_update()
+    )
     user = result.scalar_one_or_none()
 
     if user:
-        locked_until = user.locked_until
-        if locked_until and locked_until.tzinfo is None:
-            locked_until = locked_until.replace(tzinfo=timezone.utc)
-        if locked_until and locked_until > datetime.now(timezone.utc):
-            remaining = (locked_until - datetime.now(timezone.utc)).total_seconds() // 60
+        now = datetime.now(timezone.utc)
+        locked_until = _as_utc(user.locked_until)
+        if locked_until and locked_until > now:
+            remaining = (locked_until - now).total_seconds() // 60
             raise HTTPException(
                 status_code=429,
                 detail=f"Account locked. Try again in {int(remaining) + 1} minutes."
             )
+        if locked_until and locked_until <= now:
+            user.failed_login_attempts = 0
+            user.locked_until = None
 
     if not user or not verify_password(login_data.password, user.password_hash):
         if user:
@@ -321,8 +344,9 @@ async def refresh_token(request: Request, response: Response, db: AsyncSession =
     if not refresh_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token missing")
 
-    user_id_str = decode_refresh_token(refresh_token)
-    if not user_id_str:
+    refresh_payload = decode_refresh_payload(refresh_token)
+    user_id_str = refresh_payload.get("sub") if refresh_payload else None
+    if not refresh_payload or not user_id_str:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
 
     result = await db.execute(select(User).where(User.id == user_id_str))
@@ -331,12 +355,10 @@ async def refresh_token(request: Request, response: Response, db: AsyncSession =
     if not user or not user.is_verified:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
 
-    from jose import jwt as jose_jwt
-    from app.services.auth_service import ALGORITHM
-
-    refresh_payload = jose_jwt.decode(refresh_token, settings.JWT_SECRET, algorithms=[ALGORITHM])
     token_pwd = refresh_payload.get("pwd")
-    if token_pwd is not None and token_pwd != get_password_fingerprint(user.password_hash):
+    if not token_pwd or not secrets.compare_digest(
+        token_pwd, get_password_fingerprint(user.password_hash)
+    ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
 
     # Issue new tokens
@@ -391,15 +413,34 @@ async def update_users_me(
 @limiter.limit("5/15minute")
 async def change_password(
     request: Request,
+    response: Response,
     payload: ChangePasswordRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Change the password for the currently logged-in user."""
+    """Change the password for the currently logged-in user and rotate session cookies."""
     if not verify_password(payload.current_password, current_user.password_hash):
         raise HTTPException(status_code=400, detail="Incorrect current password")
     current_user.password_hash = get_password_hash(payload.new_password)
+    current_user.reset_token_hash = None
+    current_user.reset_token_expires_at = None
     await db.commit()
+
+    # Rotate cookies for the current session while invalidating all other sessions via pwd fingerprint.
+    pwd_fp = get_password_fingerprint(current_user.password_hash)
+    cookie_kwargs = _cookie_security_kwargs()
+    response.set_cookie(
+        key="access_token",
+        value=create_access_token(data={"sub": str(current_user.id), "pwd": pwd_fp}),
+        max_age=30 * 60,
+        **cookie_kwargs,
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=create_refresh_token(data={"sub": str(current_user.id), "pwd": pwd_fp}),
+        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        **cookie_kwargs,
+    )
     return {"msg": "Password updated successfully"}
 
 

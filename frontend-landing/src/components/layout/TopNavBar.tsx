@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   getDashboardPathForRole,
   isAuthRoute,
-  isDashboardChromeRoute,
+  isWorkspaceRoute,
 } from "@/lib/routes";
 
 function useManilaTime() {
@@ -70,12 +70,12 @@ export default function TopNavBar() {
     };
   }, [isMobileOpen]);
 
-  if (isAuthRoute(pathname) || isDashboardChromeRoute(pathname)) return null;
+  if (isAuthRoute(pathname) || isWorkspaceRoute(pathname)) return null;
 
   const dashboardHref = getDashboardPathForRole(user?.role);
 
   return (
-    <header className="sticky top-[var(--crisis-banner-h,0px)] z-40 border-b border-outline-variant bg-background/95 backdrop-blur-sm">
+    <header className="sticky top-[var(--crisis-banner-h,0px)] z-40 border-b border-outline-variant bg-background">
       <nav
         aria-label="Primary"
         className="mx-auto flex max-w-container-max items-center justify-between px-4 py-3.5 md:px-margin-desktop"
@@ -136,9 +136,9 @@ export default function TopNavBar() {
               <button
                 type="button"
                 onClick={logout}
-                className="min-h-[38px] rounded-full border border-outline-variant px-5 py-2 text-sm font-medium text-on-surface-variant transition-all hover:border-primary hover:text-primary hover:-translate-y-0.5 active:translate-y-0"
+                className="min-h-[38px] whitespace-nowrap rounded-full border border-outline-variant px-5 py-2 text-sm font-medium text-on-surface-variant transition-all hover:border-primary hover:text-primary hover:-translate-y-0.5 active:translate-y-0"
               >
-                Log out
+                Log Out
               </button>
             </>
           ) : (
@@ -181,7 +181,7 @@ export default function TopNavBar() {
         <div
           id="mobile-nav-drawer"
           data-lenis-prevent
-          className="md:hidden max-h-[calc(100dvh-var(--crisis-banner-h,0px)-4.5rem)] overflow-y-auto overscroll-contain border-t border-outline-variant bg-surface-bright px-4 py-5 space-y-1 shadow-ambient"
+          className="md:hidden max-h-[calc(100dvh-var(--crisis-banner-h,0px)-4.5rem)] overflow-y-auto overscroll-contain border-t border-outline-variant bg-surface-bright px-4 py-5 space-y-1"
         >
           {NAV_LINKS.map((item) => {
             const active = item.match(pathname || "/");
@@ -219,7 +219,7 @@ export default function TopNavBar() {
                   }}
                   className="min-h-[44px] w-full rounded-full border border-outline-variant px-5 py-3 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-low"
                 >
-                  Log out
+                  Log Out
                 </button>
               </>
             ) : (

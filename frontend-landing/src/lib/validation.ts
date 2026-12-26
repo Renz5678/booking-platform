@@ -1,3 +1,6 @@
+export const PASSWORD_RULES_TEXT =
+  "Use at least 8 characters, including uppercase, lowercase, and a number.";
+
 export function validatePasswordStrength(password: string): string | null {
   if (
     password.length < 8 ||
@@ -5,7 +8,7 @@ export function validatePasswordStrength(password: string): string | null {
     !/[a-z]/.test(password) ||
     !/\d/.test(password)
   ) {
-    return "Password must be at least 8 characters and include uppercase, lowercase, and a number.";
+    return PASSWORD_RULES_TEXT;
   }
   return null;
 }

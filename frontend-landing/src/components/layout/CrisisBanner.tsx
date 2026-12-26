@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { fetchSiteContentMap } from "@/lib/content";
-import { isAuthRoute, isDashboardChromeRoute } from "@/lib/routes";
+import { isAuthRoute, isWorkspaceRoute } from "@/lib/routes";
 
 const DEFAULT_BANNER_TEXT =
   "In immediate danger? Call the National Mental Health Crisis Hotline.";
 
 export default function CrisisBanner() {
   const pathname = usePathname();
-  const hideBanner = isAuthRoute(pathname) || isDashboardChromeRoute(pathname);
+  const hideBanner = isAuthRoute(pathname) || isWorkspaceRoute(pathname);
   const [isVisible, setIsVisible] = useState(true);
   const [bannerText, setBannerText] = useState(DEFAULT_BANNER_TEXT);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -73,7 +73,7 @@ export default function CrisisBanner() {
       <div className="flex items-center gap-4 shrink-0">
         <a
           href="tel:1553"
-          className="inline-flex min-h-[44px] md:min-h-[34px] items-center justify-center rounded-full bg-surface-light px-4 py-2 font-label-sm text-xs font-bold tracking-wide text-primary shadow-sm transition-all hover:bg-surface-light/90 hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
+          className="inline-flex min-h-[44px] sm:min-h-[32px] items-center justify-center rounded-full bg-surface-bright px-3.5 py-1.5 font-label-sm text-xs font-bold tracking-wide text-primary shadow-sm transition-colors hover:bg-surface-container-low whitespace-nowrap"
         >
           Help Now (1553)
         </a>

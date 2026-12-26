@@ -8,14 +8,14 @@ export const metadata = {
 export default function PrivacyPolicyPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-16">
-      <Link href="/" className="inline-flex items-center gap-2 text-primary hover:underline mb-8 font-label-lg">
+      <Link href="/" className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-2 text-secondary hover:underline mb-8 font-label-lg">
         <span className="material-symbols-outlined text-[20px]">arrow_back</span> Back to Home
       </Link>
       
-      <div className="bg-white p-8 md:p-12 rounded-2xl shadow-ambient">
+      <div className="bg-surface-bright border border-outline-variant p-8 md:p-12 rounded-[4px]">
         <h1 className="font-headline-xl text-primary mb-4">Privacy Policy</h1>
         <p className="font-body-md text-on-surface-variant mb-8">
-          Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          Last updated: December 2026
         </p>
 
         <div className="space-y-8 font-body-md text-on-surface leading-relaxed">
@@ -33,7 +33,7 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-6 space-y-2">
               <li><strong>Personal Information:</strong> Name, email address, password, and contact details provided during registration.</li>
               <li><strong>Health and Sensitive Information:</strong> Intake form answers, concern categories, counselor notes, and session schedules.</li>
-              <li><strong>Financial Information:</strong> Payment details, transaction history, and billing information (processed securely through third-party providers).</li>
+              <li><strong>Financial Information:</strong> Manual GCash or bank transfer reference numbers and uploaded payment receipt images verified directly by your counselor.</li>
               <li><strong>Technical Information:</strong> Log files, IP addresses, browser types, and device information automatically collected when accessing the platform.</li>
             </ul>
           </section>
@@ -93,7 +93,7 @@ export default function PrivacyPolicyPage() {
               any of your rights under the Data Privacy Act, please do not hesitate to contact our Data 
               Protection Officer (DPO) at:
             </p>
-            <div className="mt-4 p-4 bg-surface-container-lowest border border-outline-variant rounded-lg inline-block">
+            <div className="mt-4 p-4 bg-surface-container-low border border-outline-variant rounded-[4px] inline-block">
               <p><strong>Email:</strong> privacy@alaga.ph</p>
               <p><strong>Address:</strong> Manila, Philippines</p>
             </div>

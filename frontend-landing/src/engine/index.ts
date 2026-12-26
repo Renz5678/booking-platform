@@ -2,14 +2,11 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { initScroll, resetScroll, startScroll, stopScroll } from './scroll';
-import { initReveals } from './reveal';
-import { initCursor, initMagnetic } from './interactions';
 import { playEnter, playLeave } from './transition';
 import { prefersReducedMotion } from './env';
 
 export {
   onScroll,
-  scrollState,
   scrollToTarget,
   stopScroll,
   startScroll,
@@ -52,10 +49,8 @@ export function syncFlags() {
 
 function initPage() {
   syncFlags();
-  document.getElementById('cursor')?.classList.remove('is-active');
   ctx = gsap.context(() => {
-    intro = initReveals(document);
-    initMagnetic(document);
+    intro = gsap.timeline({ paused: true });
   });
   ready = true;
   pageFns.forEach(runPageFn);
@@ -67,7 +62,6 @@ export async function boot(setup?: () => void) {
   booted = true;
   syncFlags();
   initScroll();
-  initCursor();
   setup?.();
   initPage();
   document.documentElement.classList.add('is-loaded');

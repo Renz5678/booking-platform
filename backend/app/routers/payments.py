@@ -37,6 +37,7 @@ async def _load_booking_for_counselor(
             selectinload(Booking.payment),
         )
         .where(Booking.id == booking_id)
+        .with_for_update()
     )
     booking = result.scalar_one_or_none()
     if not booking:
@@ -47,6 +48,19 @@ async def _load_booking_for_counselor(
         raise HTTPException(
             status_code=400,
             detail=f"Cannot verify or reject payment for booking with status '{booking.status.value}'.",
+        )
+    if not (booking.counselor.is_active and booking.counselor.is_verified):
+        raise HTTPException(
+            status_code=403,
+            detail="Your counselor profile must be active and verified to manage payments.",
+        )
+    from datetime import datetime
+    from app.services.calendar_service import MANILA_TZ, to_manila
+
+    if to_manila(booking.scheduled_start) <= datetime.now(MANILA_TZ):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot verify or reject payment for a session that has already started.",
         )
     return booking
 
@@ -64,16 +78,41 @@ async def submit_payment_proof(
 ):
     """Client submits optional payment reference number and/or receipt proof for counselor verification."""
     cleaned_ref = reference_number.strip() if reference_number else None
+    if cleaned_ref and len(cleaned_ref) > 120:
+        raise HTTPException(
+            status_code=400,
+            detail="Reference number must be at most 120 characters.",
+        )
     if not cleaned_ref and not file:
         raise HTTPException(
             status_code=400,
             detail="Please provide a reference number or upload a receipt.",
         )
 
+    encoded_proof: str | None = None
+    if file:
+        if file.content_type not in ALLOWED_PROOF_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail="Unsupported file type. Please upload PDF, JPG, or PNG.",
+            )
+        content = await file.read(MAX_PROOF_BYTES + 1)
+        if len(content) > MAX_PROOF_BYTES:
+            raise HTTPException(status_code=400, detail="File exceeds 5MB limit.")
+        if not validate_upload_magic_bytes(content, file.content_type):
+            raise HTTPException(
+                status_code=400,
+                detail="File content does not match the declared PDF, JPG, or PNG type.",
+            )
+        encoded = base64.b64encode(content).decode("ascii")
+        encoded_proof = f"data:{file.content_type};base64,{encoded}"
+
+    # Validate upload bytes before acquiring row locks so slow reads never hold DB locks.
     result = await db.execute(
         select(Booking)
         .options(selectinload(Booking.payment))
         .where(Booking.id == booking_id)
+        .with_for_update()
     )
     booking = result.scalar_one_or_none()
     if not booking:
@@ -85,22 +124,8 @@ async def submit_payment_proof(
     if not booking.payment:
         raise HTTPException(status_code=404, detail="Payment record not found")
 
-    if file:
-        if file.content_type not in ALLOWED_PROOF_TYPES:
-            raise HTTPException(
-                status_code=400,
-                detail="Unsupported file type. Please upload PDF, JPG, or PNG.",
-            )
-        content = await file.read()
-        if len(content) > MAX_PROOF_BYTES:
-            raise HTTPException(status_code=400, detail="File exceeds 5MB limit.")
-        if not validate_upload_magic_bytes(content, file.content_type):
-            raise HTTPException(
-                status_code=400,
-                detail="File content does not match the declared PDF, JPG, or PNG type.",
-            )
-        encoded = base64.b64encode(content).decode("ascii")
-        booking.payment.proof_url = f"data:{file.content_type};base64,{encoded}"
+    if encoded_proof:
+        booking.payment.proof_url = encoded_proof
 
     if cleaned_ref:
         booking.payment.provider_payment_id = cleaned_ref
@@ -124,12 +149,15 @@ async def verify_payment(
     booking = await _load_booking_for_counselor(booking_id, current_user.id, db)
     provider_ref = booking.payment.provider_payment_id if booking.payment else None
     method = booking.payment.payment_method if booking.payment else None
-    msg = await process_successful_payment(
-        booking_id,
-        db,
-        provider_payment_id=provider_ref,
-        payment_method=method,
-    )
+    try:
+        msg = await process_successful_payment(
+            booking_id,
+            db,
+            provider_payment_id=provider_ref,
+            payment_method=method,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return {"msg": msg}
 
 
@@ -143,11 +171,6 @@ async def reject_payment(
 ):
     """Counselor rejects an unverified payment proof so the client can re-upload a valid receipt."""
     booking = await _load_booking_for_counselor(booking_id, current_user.id, db)
-    if booking.status != BookingStatus.pending_payment:
-        raise HTTPException(
-            status_code=400,
-            detail="Only pending payment bookings can have their payment proof rejected.",
-        )
 
     booking.status = BookingStatus.pending_payment
     booking.created_at = datetime.now(timezone.utc)

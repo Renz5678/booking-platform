@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { getCaptchaToken } from "@/lib/captcha";
-import { validatePasswordStrength } from "@/lib/validation";
+import { PASSWORD_RULES_TEXT, validatePasswordStrength } from "@/lib/validation";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -15,6 +15,7 @@ function ResetPasswordForm() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [website, setWebsite] = useState(""); // Honeypot
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -59,7 +60,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-7 sm:p-9 shadow-ambient">
+    <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">
       <div className="text-center">
         <Link
           href="/"
@@ -131,7 +132,7 @@ function ResetPasswordForm() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="At least 8 characters"
-              className="w-full rounded-xl border border-border-subtle bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
             <button
               type="button"
@@ -148,8 +149,7 @@ function ResetPasswordForm() {
             </button>
           </div>
           <p className="mt-1 text-xs text-text-muted">
-            Include at least 8 characters, one uppercase, one lowercase, and one
-            number.
+            {PASSWORD_RULES_TEXT}
           </p>
         </div>
 
@@ -160,23 +160,42 @@ function ResetPasswordForm() {
           >
             Confirm New Password
           </label>
-          <input
-            id="reset-confirm-password"
-            type={showPassword ? "text" : "password"}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter your new password"
-            className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="reset-confirm-password"
+              type={showConfirmPassword ? "text" : "password"}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter your new password"
+              className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              aria-label={
+                showConfirmPassword
+                  ? "Hide confirm password"
+                  : "Show confirm password"
+              }
+              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined text-[18px]"
+              >
+                {showConfirmPassword ? "visibility_off" : "visibility"}
+              </span>
+            </button>
+          </div>
         </div>
 
         <button
           type="submit"
           disabled={isLoading || !token}
-          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {isLoading ? "Resetting…" : "Reset Password"}
         </button>
@@ -206,7 +225,7 @@ export default function ResetPasswordPage() {
 
         <Suspense
           fallback={
-            <div className="h-96 animate-pulse rounded-3xl border border-border-subtle bg-surface-elevated" />
+            <div className="h-96 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright" />
           }
         >
           <ResetPasswordForm />

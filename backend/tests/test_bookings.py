@@ -55,7 +55,7 @@ async def test_booking_flow_timezone_and_calendar_sync(
     await db.commit()
     await db.refresh(profile)
 
-    tomorrow_manila = datetime.now(MANILA_TZ).date() + timedelta(days=1)
+    tomorrow_manila = datetime.now(MANILA_TZ).date() + timedelta(days=2)
     avail = Availability(
         counselor_id=profile.id,
         day_of_week=tomorrow_manila.weekday(),

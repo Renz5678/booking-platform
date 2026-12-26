@@ -1,18 +1,22 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  
-  if (code && state) {
-    // Forward to backend which handles the token exchange and db save
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const oauthError = url.searchParams.get("error");
+  const rawApiUrl =
+    process.env.NEXT_PUBLIC_API_URL ||
+    (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
+  const apiUrl = rawApiUrl.replace(/\/+$/, "");
+
+  if (oauthError || !apiUrl || !code || !state) {
     return NextResponse.redirect(
-      `${apiUrl}/calendar/google/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`
+      new URL("/counselor/availability?calendar=error", request.url)
     );
   }
-  
-  // Fallback if missing params
-  return NextResponse.redirect(new URL('/counselor/dashboard', request.url));
+
+  return NextResponse.redirect(
+    `${apiUrl}/calendar/google/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`
+  );
 }

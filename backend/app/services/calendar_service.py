@@ -32,7 +32,7 @@ async def get_google_access_token(refresh_token: str | None = None) -> str:
         "grant_type": "refresh_token"
     }
     
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.post(url, data=payload)
         if response.status_code != 200:
             raise HTTPException(status_code=500, detail="Failed to get Google Access Token")
@@ -65,7 +65,7 @@ async def get_google_calendar_busy_intervals(
         "items": [{"id": "primary"}],
     }
 
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=4.0) as client:
         response = await client.post(url, json=payload, headers=headers)
         if response.status_code != 200:
             logger.warning("Failed to fetch Google Calendar freeBusy: %s", response.text)
@@ -94,7 +94,7 @@ async def check_google_calendar_busy(refresh_token: str, start_time: datetime, e
     return len(busy_intervals) > 0
 
 
-async def create_google_meet_event(summary: str, start_time: datetime, end_time: datetime, booking_id: str, refresh_token: str | None = None) -> tuple[str, str | None]:
+async def create_google_meet_event(summary: str, start_time: datetime, end_time: datetime, booking_id: str, refresh_token: str | None = None) -> tuple[str | None, str | None]:
     """
     Creates a Google Calendar event with a Google Meet link attached.
     Returns a tuple of (hangout_link, event_id).
@@ -102,7 +102,9 @@ async def create_google_meet_event(summary: str, start_time: datetime, end_time:
     """
     token_to_use = refresh_token or settings.GOOGLE_REFRESH_TOKEN
     if not token_to_use:
-        # Fallback if no refresh token is provided
+        if settings.ENVIRONMENT == "production":
+            logger.warning("No Google refresh token available for booking %s; skipping Meet link.", booking_id)
+            return None, None
         return "https://meet.google.com/mock-link", None
 
     access_token = await get_google_access_token(token_to_use)
@@ -138,13 +140,15 @@ async def create_google_meet_event(summary: str, start_time: datetime, end_time:
         }
     }
     
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.post(url, json=event_data, headers=headers)
         if response.status_code != 200:
-            raise HTTPException(status_code=500, detail=f"Failed to create Google Calendar event: {response.text}")
+            raise HTTPException(status_code=500, detail="Failed to create Google Calendar event")
         
         data = response.json()
-        hangout_link = data.get("hangoutLink", "https://meet.google.com/mock-link")
+        hangout_link = data.get("hangoutLink") or (
+            None if settings.ENVIRONMENT == "production" else "https://meet.google.com/mock-link"
+        )
         event_id = data.get("id")  # Store the event ID for future updates/deletes
         return hangout_link, event_id
 
@@ -157,10 +161,11 @@ async def add_event_to_calendar(
     booking_id: str,
     meet_link: str | None,
     refresh_token: str
-) -> None:
+) -> str | None:
     """
     Adds a session event (with an existing Meet link) to a user's Google Calendar.
     Used to sync to the client's calendar after the counselor's event is created.
+    Returns the created Google Calendar event ID, or None on failure.
     """
     start_manila = to_manila(start_time)
     end_manila = to_manila(end_time)
@@ -189,17 +194,19 @@ async def add_event_to_calendar(
     if meet_link:
         event_data["hangoutLink"] = meet_link
 
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.post(url, json=event_data, headers=headers)
         if response.status_code not in (200, 201):
             logger.error("Failed to add event to user calendar: %s", response.text)
+            return None
+        return response.json().get("id")
 
 
 async def delete_calendar_event(refresh_token: str | None, event_id: str) -> None:
     access_token = await get_google_access_token(refresh_token)
     url = f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{event_id}"
     headers = {"Authorization": f"Bearer {access_token}"}
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.delete(url, headers=headers)
         if response.status_code not in (204, 404):
             logger.error("Failed to delete Google Calendar event %s: %s", event_id, response.text)
@@ -221,7 +228,7 @@ async def update_calendar_event(
         "start": {"dateTime": start_manila.isoformat(), "timeZone": "Asia/Manila"},
         "end": {"dateTime": end_manila.isoformat(), "timeZone": "Asia/Manila"},
     }
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.patch(url, json=event_data, headers=headers)
         if response.status_code != 200:
             logger.error("Failed to update Google Calendar event %s: %s", event_id, response.text)

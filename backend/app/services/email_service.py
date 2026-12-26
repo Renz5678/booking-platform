@@ -68,7 +68,7 @@ def _send_email_sync(to_email: str, subject: str, html_body: str) -> bool:
     message.set_content("Please enable HTML to view this email.")
     message.add_alternative(html_body, subtype="html")
     message["To"] = to_email
-    message["From"] = "Alaga Counseling <no-reply@alaga.com>"
+    message["From"] = "Alaga Counseling <no-reply@alaga.ph>"
     message["Subject"] = subject
 
     # Gmail API requires the message to be base64url-encoded before sending.
@@ -136,7 +136,11 @@ async def send_booking_confirmation(
     start_str = to_manila(session_start).strftime("%Y-%m-%d %I:%M %p PHT")
 
     safe_counselor = html.escape(counselor_name)
-    safe_link = html.escape(meeting_link, quote=True)
+    if meeting_link:
+        safe_link = html.escape(meeting_link, quote=True)
+        meeting_row = f'<p><strong>Meeting Link:</strong> <a href="{safe_link}">{safe_link}</a></p>'
+    else:
+        meeting_row = "<p><strong>Meeting Link:</strong> To be provided by your counselor before the session.</p>"
 
     html_body = f"""
     <html>
@@ -145,7 +149,7 @@ async def send_booking_confirmation(
         <p>Great news! Your counseling session has been paid and confirmed.</p>
         <p><strong>Counselor:</strong> {safe_counselor}</p>
         <p><strong>Session Time:</strong> {start_str}</p>
-        <p><strong>Meeting Link:</strong> <a href="{safe_link}">{safe_link}</a></p>
+        {meeting_row}
         <p><strong>Booking ID:</strong> {booking_id}</p>
         <p>We look forward to seeing you!</p>
       </body>
@@ -195,7 +199,7 @@ async def send_payment_rejected_email(user_email: str, booking_id: str) -> None:
     them to re-upload a valid receipt.
     """
     subject = "Action Needed: Please Re-upload Your Payment Receipt"
-    booking_url = f"{settings.FRONTEND_URL}/dashboard/bookings/{urllib.parse.quote(booking_id)}"
+    booking_url = f"{settings.FRONTEND_URL.rstrip('/')}/dashboard/bookings/{urllib.parse.quote(booking_id)}"
     safe_url = html.escape(booking_url, quote=True)
 
     html_body = f"""
@@ -213,17 +217,25 @@ async def send_payment_rejected_email(user_email: str, booking_id: str) -> None:
 
 
 async def send_counselor_cancellation_notification(
-    client_email: str, booking_id: str
+    client_email: str, booking_id: str, was_paid: bool = True, refund_issued: bool = True
 ) -> None:
     """
     Notifies a client that their counselor has cancelled the session.
-    A full refund is always issued in this case.
-
-    Args:
-        client_email: The client's email address.
-        booking_id: The unique ID of the cancelled booking.
+    A full refund is issued if the session was already paid.
     """
     subject = "Important: Your Counselor Has Cancelled Your Session"
+    if was_paid and refund_issued:
+        refund_note = (
+            "<p>A full refund has been processed and will appear in your account within 3–7 business days.</p>"
+        )
+    elif was_paid and not refund_issued:
+        refund_note = (
+            "<p>Your refund could not be processed automatically. Our team will follow up with you shortly.</p>"
+        )
+    else:
+        refund_note = (
+            "<p>Since payment had not been verified yet, no charge was finalized.</p>"
+        )
 
     html_body = f"""
     <html>
@@ -231,7 +243,7 @@ async def send_counselor_cancellation_notification(
         <h2>Session Cancelled by Counselor</h2>
         <p>We're sorry to inform you that your counselor has had to cancel your upcoming session.</p>
         <p><strong>Booking ID:</strong> {booking_id}</p>
-        <p>A full refund has been processed and will appear in your account within 3–7 business days.</p>
+        {refund_note}
         <p>You may book a new session with any available counselor at your convenience.</p>
         <p>We apologize for any inconvenience caused.</p>
       </body>
@@ -268,14 +280,11 @@ async def send_admin_cancellation_alert(
 
 async def send_session_reminder(
     user_email: str, booking_id: str, hours_before: int
-) -> None:
+) -> bool:
     """
     Sends a session reminder email to a client N hours before their session.
 
-    Args:
-        user_email: The client's email address.
-        booking_id: The unique ID of the upcoming booking.
-        hours_before: How many hours until the session (e.g., 24 or 1).
+    Returns True on success, False if delivery failed.
     """
     time_label = "24 hours" if hours_before >= 24 else "1 hour"
     subject = f"Reminder: Your Counseling Session is in {time_label}"
@@ -291,43 +300,72 @@ async def send_session_reminder(
       </body>
     </html>
     """
-    await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
+    return await asyncio.to_thread(_send_email_sync, user_email, subject, html_body)
 
 
-def generate_ics_content(title: str, start: datetime, end: datetime, location: str, description: str) -> str:
-    """Generates an .ics file content."""
+def _escape_ics_text(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+        .replace("\r", "")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+    )
+
+
+def generate_ics_content(
+    title: str,
+    start: datetime,
+    end: datetime,
+    location: str,
+    description: str,
+    booking_id: str | None = None,
+) -> str:
+    """Generates RFC 5545 .ics calendar content with CRLF line endings and stable UID."""
     start_utc = to_manila(start).astimezone(timezone.utc)
     end_utc = to_manila(end).astimezone(timezone.utc)
-    dtstart = start_utc.strftime('%Y%m%dT%H%M%SZ')
-    dtend = end_utc.strftime('%Y%m%dT%H%M%SZ')
-    dtstamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    
-    ics = f"""BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Alaga Counseling//EN
-BEGIN:VEVENT
-UID:{dtstamp}-{start_utc.strftime('%Y%m%d')}@alaga.com
-DTSTAMP:{dtstamp}
-DTSTART:{dtstart}
-DTEND:{dtend}
-SUMMARY:{title}
-DESCRIPTION:{description}
-LOCATION:{location}
-END:VEVENT
-END:VCALENDAR"""
-    return ics
+    dtstart = start_utc.strftime("%Y%m%dT%H%M%SZ")
+    dtend = end_utc.strftime("%Y%m%dT%H%M%SZ")
+    dtstamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    uid = f"{booking_id}@alaga.com" if booking_id else f"{dtstamp}-{start_utc.strftime('%Y%m%d')}@alaga.com"
+
+    safe_title = _escape_ics_text(title)
+    safe_desc = _escape_ics_text(description)
+    safe_loc = _escape_ics_text(location)
+
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Alaga Counseling//EN",
+        "BEGIN:VEVENT",
+        f"UID:{uid}",
+        f"DTSTAMP:{dtstamp}",
+        f"DTSTART:{dtstart}",
+        f"DTEND:{dtend}",
+        f"SUMMARY:{safe_title}",
+        f"DESCRIPTION:{safe_desc}",
+        f"LOCATION:{safe_loc}",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+    return "\r\n".join(lines)
 
 
 async def send_counselor_invite_email(email: str, invite_token: str) -> None:
     subject = "You've been invited to Alaga Counseling"
-    link = f"{settings.FRONTEND_URL}/counselor/setup?token={invite_token}"
+    link = (
+        f"{settings.FRONTEND_URL.rstrip('/')}/counselor/setup"
+        f"?token={urllib.parse.quote(invite_token)}&email={urllib.parse.quote(email)}"
+    )
+    safe_link = html.escape(link, quote=True)
     html_body = f"""
     <html>
       <body>
         <h2>Counselor Invitation</h2>
         <p>You have been invited to join Alaga Counseling as a counselor.</p>
         <p>Please click the link below to set up your account:</p>
-        <a href="{link}">{link}</a>
+        <a href="{safe_link}">{safe_link}</a>
       </body>
     </html>
     """
@@ -337,7 +375,7 @@ async def send_counselor_invite_email(email: str, invite_token: str) -> None:
 async def send_password_reset_email(user_email: str, reset_token: str) -> None:
     """Sends a password reset link containing a single-use cryptographic token."""
     subject = "Reset your Alaga password"
-    link = f"{settings.FRONTEND_URL}/reset-password?token={urllib.parse.quote(reset_token)}"
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={urllib.parse.quote(reset_token)}"
     safe_link = html.escape(link, quote=True)
     html_body = f"""
     <html>

@@ -5,6 +5,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.rate_limit import get_client_ip
+
 logger = logging.getLogger(__name__)
 
 
@@ -17,7 +19,15 @@ class AuditLoggingMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next) -> Response:
         # Define paths that require audit logging
-        sensitive_paths = ["/admin", "/auth", "/bookings", "/counselors/me", "/payments"]
+        sensitive_paths = [
+            "/admin",
+            "/auth",
+            "/availability/me",
+            "/bookings",
+            "/calendar",
+            "/counselors/me",
+            "/payments",
+        ]
         
         is_sensitive = any(request.url.path.startswith(path) for path in sensitive_paths)
 
@@ -28,7 +38,7 @@ class AuditLoggingMiddleware(BaseHTTPMiddleware):
             
             if is_sensitive:
                 process_time = time.time() - start_time
-                client_ip = request.client.host if request.client else "unknown"
+                client_ip = get_client_ip(request)
                 logger.info(
                     "AUDIT: %s %s - Client IP: %s - Status: %d - Process Time: %.3fs",
                     request.method,
@@ -43,13 +53,13 @@ class AuditLoggingMiddleware(BaseHTTPMiddleware):
         except Exception as e:
             if is_sensitive:
                 process_time = time.time() - start_time
-                client_ip = request.client.host if request.client else "unknown"
+                client_ip = get_client_ip(request)
                 logger.error(
                     "AUDIT ERROR: %s %s - Client IP: %s - Process Time: %.3fs - Error: %s",
                     request.method,
                     request.url.path,
                     client_ip,
                     process_time,
-                    str(e),
+                    type(e).__name__,
                 )
             raise

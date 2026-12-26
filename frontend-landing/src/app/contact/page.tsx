@@ -52,10 +52,7 @@ export default function ContactPage() {
     <div className="bg-background py-14 sm:py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <span className="text-label-md uppercase tracking-wider text-primary">
-            Get in Touch
-          </span>
-          <h1 className="mt-2 font-serif text-headline-xl text-text-primary">
+          <h1 className="font-serif text-headline-xl text-text-primary">
             We&apos;re here to help you navigate your care.
           </h1>
           <p className="mt-3 text-body-md text-text-secondary">
@@ -66,71 +63,55 @@ export default function ContactPage() {
 
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Left Info Column */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 shadow-ambient">
-              <div className="flex items-start gap-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined text-[20px]"
-                  >
-                    schedule
-                  </span>
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-text-primary">
-                    Support Hours
-                  </h2>
-                  <p className="mt-1 text-sm text-text-secondary">
-                    Monday to Saturday, 8:00 AM to 6:00 PM (PHT). We
-                    typically reply within one business day.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 shadow-ambient">
-              <div className="flex items-start gap-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined text-[20px]"
-                  >
-                    lock
-                  </span>
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-text-primary">
-                    Privacy Reminder
-                  </h2>
-                  <p className="mt-1 text-sm text-text-secondary">
-                    Please avoid sharing sensitive clinical history in this
-                    general inquiry form. Clinical notes are shared securely in
-                    your booking intake form.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-status-danger/20 bg-status-danger-bg p-6">
-              <div className="flex items-start gap-3.5">
-                <span
-                  aria-hidden="true"
-                  className="material-symbols-outlined text-[22px] text-status-danger"
+          <div className="lg:col-span-5">
+            <div className="divide-y divide-outline-variant border-y border-outline-variant">
+              <div className="py-5">
+                <h2 className="text-sm font-semibold text-text-primary">
+                  Support Hours &amp; Email
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">
+                  Monday to Saturday, 8:00 AM to 6:00 PM (PHT). We typically
+                  reply within one business day.
+                </p>
+                <a
+                  href="mailto:care@alaga.ph"
+                  className="mt-2 inline-flex min-h-[44px] sm:min-h-[28px] items-center gap-1.5 text-sm font-semibold text-secondary underline"
                 >
-                  emergency
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-status-danger">
-                    Need Immediate Crisis Support?
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-text-primary">
-                    Call the NCMH Crisis Hotline at{" "}
-                    <strong className="tabular-nums">1553</strong> (Luzon
-                    landline) or{" "}
-                    <strong className="tabular-nums">0917-899-8727</strong>{" "}
-                    available 24/7.
-                  </p>
+                  care@alaga.ph
+                </a>
+              </div>
+
+              <div className="py-5">
+                <h2 className="text-sm font-semibold text-text-primary">
+                  Privacy Reminder
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">
+                  Please avoid sharing sensitive clinical history in this
+                  general inquiry form. Clinical notes are shared securely in
+                  your booking intake form.
+                </p>
+              </div>
+
+              <div className="bg-status-danger-bg px-4 py-5">
+                <h2 className="text-sm font-semibold text-status-danger">
+                  Need Immediate Crisis Support?
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-text-primary">
+                  Call the NCMH Crisis Hotline available 24/7:
+                </p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                  <a
+                    href="tel:1553"
+                    className="inline-flex min-h-[44px] sm:min-h-[28px] items-center font-semibold text-sm text-secondary underline tabular-nums"
+                  >
+                    1553 (Luzon landline)
+                  </a>
+                  <a
+                    href="tel:09178998727"
+                    className="inline-flex min-h-[44px] sm:min-h-[28px] items-center font-semibold text-sm text-secondary underline tabular-nums"
+                  >
+                    0917-899-8727
+                  </a>
                 </div>
               </div>
             </div>
@@ -138,7 +119,7 @@ export default function ContactPage() {
 
           {/* Right Form Column */}
           <div className="lg:col-span-7">
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 sm:p-8 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6 sm:p-8">
               {submitted ? (
                 <div className="py-8 text-center animate-fade-in">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-status-success-bg text-status-success">
@@ -203,7 +184,7 @@ export default function ContactPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Juan Dela Cruz"
-                      className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   </div>
 
@@ -222,7 +203,7 @@ export default function ContactPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   </div>
 
@@ -240,14 +221,14 @@ export default function ContactPage() {
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="How can we help you today?"
-                      className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                   >
                     {isSubmitting ? (
                       <>

@@ -9,6 +9,7 @@ import { useToast } from "@/context/ToastContext";
 import { api } from "@/lib/api";
 import { isBookingPast } from "@/lib/bookingTime";
 import { getTimeBasedGreeting } from "@/lib/routes";
+import { getSafeHttpUrl } from "@/lib/safeUrl";
 import type { Booking, CounselorProfile } from "@/types";
 
 function formatManilaDateTime(iso: string): string {
@@ -30,6 +31,7 @@ export default function CounselorDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (user?.role !== "counselor") return;
     let active = true;
     const loadBookings = async () => {
       try {
@@ -55,25 +57,36 @@ export default function CounselorDashboardPage() {
     return () => {
       active = false;
     };
-  }, [toast]);
+  }, [user?.role, toast]);
 
-  const { pendingVerification, upcomingConfirmed, completedCount } =
-    useMemo(() => {
-      const pending = bookings.filter((b) => b.status === "pending_payment");
-      const confirmed = bookings
-        .filter((b) => b.status === "confirmed")
-        .sort(
-          (a, b) =>
-            new Date(a.scheduled_start).getTime() -
-            new Date(b.scheduled_start).getTime()
-        );
-      const completed = bookings.filter((b) => b.status === "completed").length;
-      return {
-        pendingVerification: pending,
-        upcomingConfirmed: confirmed,
-        completedCount: completed,
-      };
-    }, [bookings]);
+  const {
+    readyForVerification,
+    awaitingProof,
+    upcomingConfirmed,
+    completedCount,
+  } = useMemo(() => {
+    const pending = bookings.filter((b) => b.status === "pending_payment");
+    const ready = pending.filter(
+      (b) => Boolean(b.payment?.proof_url) && !isBookingPast(b.scheduled_end)
+    );
+    const awaiting = pending.filter(
+      (b) => !b.payment?.proof_url || isBookingPast(b.scheduled_end)
+    );
+    const confirmed = bookings
+      .filter((b) => b.status === "confirmed")
+      .sort(
+        (a, b) =>
+          new Date(a.scheduled_start).getTime() -
+          new Date(b.scheduled_start).getTime()
+      );
+    const completed = bookings.filter((b) => b.status === "completed").length;
+    return {
+      readyForVerification: ready,
+      awaitingProof: awaiting,
+      upcomingConfirmed: confirmed,
+      completedCount: completed,
+    };
+  }, [bookings]);
 
   const displayName = user?.full_name || "Counselor";
 
@@ -84,10 +97,7 @@ export default function CounselorDashboardPage() {
           {/* Header */}
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Practitioner Workspace
-              </p>
-              <h1 className="mt-1 font-serif text-headline-lg text-text-primary">
+              <h1 className="font-serif text-headline-lg text-text-primary">
                 {getTimeBasedGreeting()}, {displayName}
               </h1>
               <p className="mt-1 text-sm text-text-secondary">
@@ -98,13 +108,13 @@ export default function CounselorDashboardPage() {
             <div className="flex flex-wrap gap-2.5">
               <Link
                 href="/counselor/availability"
-                className="rounded-xl border border-border-subtle bg-surface-elevated px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
                 Manage Availability
               </Link>
               <Link
                 href="/counselor/profile"
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
                 Edit Profile
               </Link>
@@ -113,7 +123,7 @@ export default function CounselorDashboardPage() {
 
           {/* Pending or Deactivated Account Notice */}
           {profile && (!profile.is_active || !profile.is_verified) && (
-            <div className="rounded-2xl border border-status-warning/30 bg-status-warning-bg p-4 text-sm text-status-warning">
+            <div className="rounded-[4px] border border-status-warning/30 bg-status-warning-bg p-4 text-sm text-status-warning">
               {!profile.is_verified
                 ? "Your counselor profile is currently pending admin verification. Make sure your PRC credentials and bio are complete in "
                 : "Your counselor profile is currently deactivated and hidden from the public directory. Contact an admin or update "}
@@ -126,23 +136,28 @@ export default function CounselorDashboardPage() {
 
           {/* Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
-                Needs Payment Verification
+                Ready for Verification
               </p>
               <p className="mt-2 font-serif text-3xl font-medium text-status-warning tabular-nums">
-                {loading ? "—" : pendingVerification.length}
+                {loading ? "—" : readyForVerification.length}
               </p>
+              {awaitingProof.length > 0 && (
+                <p className="mt-1 text-xs text-text-muted tabular-nums">
+                  {awaitingProof.length} awaiting proof
+                </p>
+              )}
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
                 Confirmed Upcoming
               </p>
-              <p className="mt-2 font-serif text-3xl font-medium text-primary tabular-nums">
+              <p className="mt-2 font-serif text-3xl font-medium text-secondary tabular-nums">
                 {loading ? "—" : upcomingConfirmed.length}
               </p>
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
                 Completed Sessions
               </p>
@@ -152,51 +167,98 @@ export default function CounselorDashboardPage() {
             </div>
           </div>
 
-          {/* Needs Verification List */}
-          {pendingVerification.length > 0 && (
+          {/* Ready for Verification List */}
+          {readyForVerification.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-serif text-xl font-medium text-text-primary">
-                  Pending Payment Verification ({pendingVerification.length})
+                  Ready for Verification ({readyForVerification.length})
                 </h2>
                 <Link
                   href="/counselor/bookings"
-                  className="text-xs font-semibold text-primary hover:underline"
+                  className="inline-flex min-h-[44px] sm:min-h-[32px] items-center px-1 text-xs font-semibold text-secondary underline"
                 >
                   View all bookings
                 </Link>
               </div>
               <div className="space-y-3">
-                {pendingVerification.map((b) => {
+                {readyForVerification.map((b) => {
                   const clientName =
                     b.client_name || b.client?.full_name || "Client";
                   return (
                     <div
                       key={b.id}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-status-warning/30 bg-surface-elevated p-5 shadow-ambient sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 rounded-[4px] border border-status-warning/40 bg-surface-bright p-5 sm:flex-row sm:items-center"
                     >
                       <div>
                         <p className="text-sm font-semibold text-text-primary">
                           {clientName}
                         </p>
-                        <p className="mt-0.5 text-xs text-text-secondary tabular-nums">
-                          {formatManilaDateTime(b.scheduled_start)} PHT
-                          {b.payment?.amount != null &&
-                            ` • ₱${Number(b.payment.amount).toLocaleString()}`}
+                        <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary tabular-nums">
+                          <span>{formatManilaDateTime(b.scheduled_start)} PHT</span>
+                          {b.payment?.amount != null && (
+                            <span className="font-medium text-text-primary">
+                              &#8369;{Number(b.payment.amount).toLocaleString()}
+                            </span>
+                          )}
                         </p>
-                        <p className="mt-1 text-xs font-medium text-text-muted">
-                          {isBookingPast(b.scheduled_end)
-                            ? "Session time has passed"
-                            : b.payment?.proof_url
-                              ? "Payment proof uploaded — ready for review"
-                              : "Waiting for client to upload payment proof"}
+                        <p className="mt-1 text-xs font-medium text-status-warning">
+                          Payment proof uploaded, ready for review
                         </p>
                       </div>
                       <Link
                         href={`/counselor/bookings/${b.id}`}
-                        className="inline-flex shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+                        className="inline-flex min-h-[44px] sm:min-h-[36px] shrink-0 items-center justify-center rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover"
                       >
-                        Review Booking
+                        Review Proof
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Awaiting Payment Proof List */}
+          {awaitingProof.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-lg font-medium text-text-primary">
+                  Awaiting Payment Proof ({awaitingProof.length})
+                </h2>
+              </div>
+              <div className="space-y-2.5">
+                {awaitingProof.map((b) => {
+                  const clientName =
+                    b.client_name || b.client?.full_name || "Client";
+                  return (
+                    <div
+                      key={b.id}
+                      className="flex flex-col justify-between gap-3 rounded-[4px] border border-outline-variant bg-surface-container-low p-4 sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <p className="text-sm font-medium text-text-primary">
+                          {clientName}
+                        </p>
+                        <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary tabular-nums">
+                          <span>{formatManilaDateTime(b.scheduled_start)} PHT</span>
+                          {b.payment?.amount != null && (
+                            <span className="font-medium text-text-primary">
+                              &#8369;{Number(b.payment.amount).toLocaleString()}
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-xs text-text-muted">
+                          {isBookingPast(b.scheduled_end)
+                            ? "Session time has passed"
+                            : "Waiting for client to upload payment proof"}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/counselor/bookings/${b.id}`}
+                        className="inline-flex min-h-[44px] sm:min-h-[34px] shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-bright px-4 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
+                      >
+                        View details
                       </Link>
                     </div>
                   );
@@ -213,16 +275,16 @@ export default function CounselorDashboardPage() {
               </h2>
               <Link
                 href="/counselor/bookings"
-                className="text-xs font-semibold text-primary hover:underline"
+                className="inline-flex min-h-[44px] sm:min-h-[32px] items-center px-1 text-xs font-semibold text-secondary underline"
               >
                 All bookings
               </Link>
             </div>
 
             {loading ? (
-              <div className="h-32 animate-pulse rounded-2xl border border-border-subtle bg-surface-elevated" />
+              <div className="h-32 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright" />
             ) : upcomingConfirmed.length === 0 ? (
-              <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-8 text-center shadow-ambient">
+              <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-8 text-center">
                 <p className="text-sm text-text-secondary">
                   No confirmed upcoming sessions right now.
                 </p>
@@ -235,7 +297,7 @@ export default function CounselorDashboardPage() {
                   return (
                     <div
                       key={b.id}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 rounded-[4px] border border-outline-variant bg-surface-bright p-5 sm:flex-row sm:items-center"
                     >
                       <div>
                         <p className="text-sm font-semibold text-text-primary">
@@ -245,31 +307,37 @@ export default function CounselorDashboardPage() {
                           {formatManilaDateTime(b.scheduled_start)} PHT
                         </p>
                       </div>
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         {isBookingPast(b.scheduled_end) ? (
                           <Link
                             href={`/counselor/bookings/${b.id}`}
-                            className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+                            className="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover"
                           >
                             Mark Outcome
                           </Link>
                         ) : (
-                          b.meeting_link && (
+                          getSafeHttpUrl(b.meeting_link) && (
                             <a
-                              href={b.meeting_link}
+                              href={getSafeHttpUrl(b.meeting_link)!}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+                              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-full bg-secondary px-4 py-2 text-xs font-semibold text-on-secondary transition-colors hover:opacity-90"
                             >
-                              Join Meet
+                              <span
+                                aria-hidden="true"
+                                className="material-symbols-outlined text-[16px]"
+                              >
+                                open_in_new
+                              </span>
+                              <span>Open Google Meet</span>
                             </a>
                           )
                         )}
                         <Link
                           href={`/counselor/bookings/${b.id}`}
-                          className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
+                          className="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
                         >
-                          Details
+                          View details
                         </Link>
                       </div>
                     </div>

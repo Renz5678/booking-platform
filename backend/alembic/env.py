@@ -18,24 +18,22 @@ if config.config_file_name is not None:
 
 # add your model's MetaData object here
 # for 'autogenerate' support
-from app.db.base import Base
-import app.models  # noqa: F401
-
-target_metadata = Base.metadata
-
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
-
 import os
 
 from dotenv import load_dotenv
 
+from app.db.base import Base
+from app.db.url import normalize_database_url
+import app.models  # noqa: F401
+
 load_dotenv()
 
-def get_url():
-    return os.getenv("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/dbname")
+target_metadata = Base.metadata
+
+
+def get_url() -> tuple[str, dict]:
+    raw = os.getenv("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/dbname")
+    return normalize_database_url(raw)
 
 
 def run_migrations_offline() -> None:
@@ -50,7 +48,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = get_url()
+    url, _ = get_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -75,11 +73,10 @@ async def run_async_migrations() -> None:
 
     """
 
-    url = get_url()
+    url, connect_args = get_url()
     configuration = config.get_section(config.config_ini_section)
     configuration["sqlalchemy.url"] = url
 
-    connect_args = {"statement_cache_size": 0} if ":6543" in url else {}
     connectable = async_engine_from_config(
         configuration,
         prefix="sqlalchemy.",

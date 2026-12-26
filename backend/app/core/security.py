@@ -1,4 +1,5 @@
 import logging
+import secrets
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyCookie
@@ -19,6 +20,30 @@ logger = logging.getLogger(__name__)
 cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 
+async def resolve_authenticated_user(token: str | None, db: AsyncSession) -> User | None:
+    """Validate an access JWT (including mandatory pwd fingerprint) and return the User or None."""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
+        if payload.get("type") == "refresh":
+            return None
+        user_id: str | None = payload.get("sub")
+        token_pwd: str | None = payload.get("pwd")
+        if not user_id or not token_pwd:
+            return None
+    except JWTError:
+        return None
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user or not user.is_verified:
+        return None
+    if not secrets.compare_digest(token_pwd, get_password_fingerprint(user.password_hash)):
+        return None
+    return user
+
+
 async def get_current_user(
     request: Request,
     token: str = Depends(cookie_scheme),
@@ -30,8 +55,8 @@ async def get_current_user(
 
     Raises HTTP 401 if:
       - No token is present in the cookie.
-      - The token is expired, malformed, or has an invalid signature.
-      - The user ID in the token does not exist in the database.
+      - The token is expired, malformed, has an invalid signature, or lacks a matching pwd fingerprint.
+      - The user ID in the token does not exist or is unverified.
     """
     if not token:
         raise HTTPException(
@@ -40,27 +65,25 @@ async def get_current_user(
         )
 
     try:
-        # Decode and verify the JWT signature and expiry using our secret key.
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
         if payload.get("type") == "refresh":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Could not validate credentials",
             )
-        user_id: str = payload.get("sub")
+        user_id: str | None = payload.get("sub")
+        token_pwd: str | None = payload.get("pwd")
         if user_id is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Could not validate credentials",
             )
     except JWTError:
-        # Catches ExpiredSignatureError, InvalidSignatureError, DecodeError, etc.
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
         )
 
-    # Load the user from the database to ensure the account still exists and is active.
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
@@ -74,8 +97,9 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email not verified",
         )
-    token_pwd = payload.get("pwd")
-    if token_pwd is not None and token_pwd != get_password_fingerprint(user.password_hash):
+    if not token_pwd or not secrets.compare_digest(
+        token_pwd, get_password_fingerprint(user.password_hash)
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",

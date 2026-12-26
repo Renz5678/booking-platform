@@ -14,6 +14,7 @@ import {
 import { api } from "@/lib/api";
 import { fetchSiteContentMap } from "@/lib/content";
 import { getInitials } from "@/lib/routes";
+import { getSafeHttpUrl } from "@/lib/safeUrl";
 import type { CounselorProfile } from "@/types";
 
 export default function HomePage() {
@@ -30,11 +31,19 @@ export default function HomePage() {
     const loadContent = async () => {
       try {
         const contentMap = await fetchSiteContentMap();
-        const quoteRaw = contentMap.homepage_quotes || contentMap.quotes;
+        const quoteRaw = contentMap.quotes || contentMap.homepage_quotes;
         if (quoteRaw && active) {
           const parsed = JSON.parse(quoteRaw);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setQuotes(parsed);
+            const normalized = parsed
+              .map((q: { text?: string; quote?: string; author?: string }) => ({
+                text: (q?.text || q?.quote || "").trim(),
+                author: (q?.author || "").trim(),
+              }))
+              .filter((q) => q.text.length > 0);
+            if (normalized.length > 0) {
+              setQuotes(normalized);
+            }
           }
         }
       } catch {
@@ -42,7 +51,7 @@ export default function HomePage() {
       }
 
       try {
-        const list = await api.get<CounselorProfile[]>("/counselors/");
+        const list = await api.get<CounselorProfile[]>("/counselors");
         if (active && Array.isArray(list) && list.length > 0) {
           setCounselors(
             list.slice(0, 4).map((c) => ({
@@ -58,6 +67,7 @@ export default function HomePage() {
                 c.bio ||
                 "Dedicated to providing warm, evidence-based, and confidential mental health support.",
               photo_url: c.photo_url,
+              rate: 1500,
               isLive: true,
             }))
           );
@@ -75,6 +85,12 @@ export default function HomePage() {
 
   useEffect(() => {
     if (quotes.length <= 1 || isCarouselPaused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
     const timer = setInterval(() => {
       setCurrentQuoteIndex((prev) => (prev + 1) % quotes.length);
     }, 6500);
@@ -95,11 +111,7 @@ export default function HomePage() {
             {/* Left 8 cols: Display statement + actions */}
             <div className="lg:col-span-8 flex flex-col justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-secondary">
-                  Online Counseling &bull; Philippines
-                </p>
-
-                <h1 className="mt-5 font-serif text-[clamp(2.65rem,1.45rem+5.2vw,5.25rem)] leading-[0.98] tracking-[-0.03em] text-primary">
+                <h1 className="font-serif text-[clamp(2.65rem,1.45rem+5.2vw,5.25rem)] leading-[0.98] tracking-[-0.03em] text-primary">
                   A quiet room to talk with someone who truly listens.
                 </h1>
 
@@ -128,7 +140,7 @@ export default function HomePage() {
 
                 <a
                   href="#how-it-works"
-                  className="inline-link inline-flex min-h-[44px] items-center py-2 text-sm font-semibold text-primary"
+                  className="inline-link inline-flex min-h-[44px] sm:min-h-[32px] items-center py-2 text-sm font-semibold text-primary"
                 >
                   How booking works
                 </a>
@@ -198,7 +210,7 @@ export default function HomePage() {
             </div>
 
             <div className="lg:col-span-8">
-              <blockquote aria-live="polite" className="min-h-[6.5rem]">
+              <blockquote className="min-h-[6.5rem]">
                 <p className="font-serif italic text-[clamp(1.45rem,1.1rem+1.4vw,2.25rem)] leading-[1.3] text-on-primary">
                   &ldquo;{activeQuote.text}&rdquo;
                 </p>
@@ -253,20 +265,14 @@ export default function HomePage() {
         <div className="mx-auto max-w-container-max px-4 md:px-margin-desktop">
           <div className="flex flex-col justify-between gap-4 pb-10 border-b border-outline-variant sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-secondary">
-                Our Care Team
-              </p>
-              <h2
-                data-split="lines"
-                className="mt-2 font-serif text-headline-xl text-primary"
-              >
+              <h2 className="font-serif text-headline-xl text-primary">
                 Meet our licensed practitioners
               </h2>
             </div>
 
             <Link
               href="/counselors"
-              className="inline-link inline-flex w-fit items-center gap-1.5 py-1 text-sm font-semibold text-primary"
+              className="inline-link inline-flex min-h-[44px] sm:min-h-[32px] w-fit items-center gap-1.5 py-1 text-sm font-semibold text-primary"
             >
               <span>View full directory</span>
               <span
@@ -301,12 +307,9 @@ export default function HomePage() {
                       className="flex flex-col gap-4 py-6 px-3 sm:px-4 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex items-start gap-4 sm:items-center">
-                        <span className="mt-1 sm:mt-0 font-mono text-xs text-on-surface-variant tabular-nums">
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        {c.photo_url ? (
+                        {getSafeHttpUrl(c.photo_url) ? (
                           <img
-                            src={c.photo_url}
+                            src={getSafeHttpUrl(c.photo_url)!}
                             alt=""
                             width={44}
                             height={44}
@@ -331,24 +334,18 @@ export default function HomePage() {
                             </span>
                           </div>
                           <p className="mt-1 text-sm text-on-surface-variant">
-                            {c.title} &bull; {c.specializations.join(", ")}
+                            {c.title} | {c.specializations.join(", ")}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 pl-8 sm:pl-0 shrink-0">
-                        {typeof c.rate === "number" ? (
-                          <span className="text-sm font-semibold text-primary tabular-nums">
-                            &#8369;{c.rate.toLocaleString()}
-                            <span className="font-normal text-on-surface-variant">
-                              /hr
-                            </span>
+                      <div className="flex items-center justify-between gap-4 pl-14 sm:pl-0 shrink-0">
+                        <span className="text-sm font-semibold text-primary tabular-nums">
+                          &#8369;{(c.rate ?? 1500).toLocaleString()}
+                          <span className="font-normal text-on-surface-variant">
+                            /hr
                           </span>
-                        ) : (
-                          <span className="text-xs font-medium text-on-surface-variant">
-                            Private 1-on-1
-                          </span>
-                        )}
+                        </span>
                         <span
                           aria-hidden="true"
                           className="material-symbols-outlined text-[20px] text-primary transition-transform duration-300 group-hover:translate-x-1.5"
@@ -382,12 +379,12 @@ export default function HomePage() {
             {/* Right 5 cols (Desktop): Poised preview frame */}
             <div className="hidden lg:block lg:col-span-5">
               {activeCounselor && (
-                <div className="sticky top-[calc(var(--crisis-banner-h,0px)+5.5rem)] border border-outline-variant bg-surface-bright p-8 shadow-ambient">
+                <div className="sticky top-[calc(var(--crisis-banner-h,0px)+5.5rem)] rounded-[4px] border border-outline-variant bg-surface-bright p-8">
                   <div className="flex items-start justify-between border-b border-outline-variant pb-5">
                     <div className="flex items-center gap-4">
-                      {activeCounselor.photo_url ? (
+                      {getSafeHttpUrl(activeCounselor.photo_url) ? (
                         <img
-                          src={activeCounselor.photo_url}
+                          src={getSafeHttpUrl(activeCounselor.photo_url)!}
                           alt={activeCounselor.name}
                           width={96}
                           height={120}
@@ -430,9 +427,7 @@ export default function HomePage() {
                         Session Rate
                       </p>
                       <p className="mt-0.5 font-serif text-xl text-primary tabular-nums">
-                        {typeof activeCounselor.rate === "number"
-                          ? `₱${activeCounselor.rate.toLocaleString()} / hour`
-                          : "Verified Practitioner"}
+                        &#8369;{(activeCounselor.rate ?? 1500).toLocaleString()} / hour
                       </p>
                     </div>
 
@@ -465,13 +460,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <div className="lg:sticky lg:top-[calc(var(--crisis-banner-h,0px)+5.5rem)]">
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-secondary">
-                  Simple &amp; Guided
-                </p>
-                <h2
-                  data-split="lines"
-                  className="mt-3 font-serif text-headline-xl text-primary"
-                >
+                <h2 className="font-serif text-headline-xl text-primary">
                   Three unhurried steps to your first hour.
                 </h2>
                 <p className="mt-4 text-body-md text-on-surface-variant">
@@ -496,7 +485,6 @@ export default function HomePage() {
               {careSteps.map((item) => (
                 <div
                   key={item.index}
-                  data-reveal="up"
                   className="py-8 sm:py-10 grid grid-cols-1 gap-4 sm:grid-cols-12"
                 >
                   <div className="sm:col-span-3">
@@ -527,13 +515,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-container-max px-4 md:px-margin-desktop">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
             <div className="lg:col-span-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-secondary">
-                About Alaga
-              </p>
-              <h2
-                data-split="lines"
-                className="mt-3 font-serif text-headline-xl text-primary"
-              >
+              <h2 className="font-serif text-headline-xl text-primary">
                 Thoughtful mental healthcare, built with warmth and privacy.
               </h2>
               <p className="mt-5 max-w-[50ch] text-body-lg text-on-surface-variant">
@@ -553,7 +535,7 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/faq"
-                  className="inline-link inline-flex min-h-[44px] items-center py-2 text-sm font-semibold text-primary"
+                  className="inline-link inline-flex min-h-[44px] sm:min-h-[32px] items-center py-2 text-sm font-semibold text-primary"
                 >
                   Read common questions
                 </Link>
@@ -564,13 +546,9 @@ export default function HomePage() {
               {trustCommitments.map((card) => (
                 <div
                   key={card.title}
-                  data-reveal="up"
                   className="border-r border-b border-outline-variant bg-surface-bright p-6 sm:p-7"
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">
-                    {card.label}
-                  </p>
-                  <h3 className="mt-2 font-serif text-xl text-primary">
+                  <h3 className="font-serif text-xl text-primary">
                     {card.title}
                   </h3>
                   <p className="mt-2 text-body-sm text-on-surface-variant leading-relaxed">

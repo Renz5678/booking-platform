@@ -330,6 +330,12 @@ async def test_resend_otp_and_login_preserves_otp_counter(
     ).scalar_one()
     assert user.failed_login_attempts == 2
 
+    # Advance past the 60s per-account resend cooldown
+    from datetime import datetime, timedelta, timezone
+
+    user.verification_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=13)
+    await db.commit()
+
     # Resend OTP issues a new code and resets the OTP attempt counter
     with patch("app.routers.auth.send_verification_email", new_callable=AsyncMock) as mock_resend:
         resend_resp = await async_client.post(

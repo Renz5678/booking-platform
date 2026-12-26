@@ -47,7 +47,6 @@ export const onScroll = (fn: (s: ScrollState) => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
-export const scrollState = () => state;
 export const stopScroll = () => lenis?.stop();
 export const startScroll = () => lenis?.start();
 export function resetScroll() {
@@ -81,7 +80,10 @@ export function scrollToTarget(target: string | HTMLElement | number) {
     if (el) {
       const top =
         el.getBoundingClientRect().top + window.scrollY - getStickyOffset();
-      scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      scrollTo({
+        top: Math.max(0, top),
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
     }
   }
 }

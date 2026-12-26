@@ -1,8 +1,10 @@
 import logging
-from datetime import date, timedelta
+import re
+from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from sqlalchemy import case, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -20,6 +22,9 @@ from app.schemas.booking import BookingResponse
 from app.schemas.content import ContentResponse, ContentUpdate
 from app.schemas.counselor import CounselorProfilePrivateResponse
 from app.schemas.user import CounselorInviteRequest
+from app.services.calendar_service import MANILA_TZ
+
+_CONTENT_KEY_RE = re.compile(r"^[a-zA-Z0-9_.-]{1,100}$")
 
 logger = logging.getLogger(__name__)
 
@@ -35,13 +40,17 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 async def list_all_counselors(
     current_user: User = Depends(require_role(["admin"])),
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
     """Admin: List all counselors (pending, active, and deactivated)."""
     result = await db.execute(
-        select(CounselorProfile).options(
+        select(CounselorProfile)
+        .options(
             selectinload(CounselorProfile.user),
-            selectinload(CounselorProfile.availabilities),
         )
+        .limit(limit)
+        .offset(offset)
     )
     return result.scalars().all()
 
@@ -71,7 +80,6 @@ async def get_admin_counselor_detail(
         select(CounselorProfile)
         .options(
             selectinload(CounselorProfile.user),
-            selectinload(CounselorProfile.availabilities),
         )
         .where(CounselorProfile.id == counselor_id)
     )
@@ -97,8 +105,7 @@ async def invite_counselor(
         raise HTTPException(status_code=400, detail="Email already registered")
 
     import secrets
-    from datetime import datetime, timedelta, timezone
-    from app.services.auth_service import get_password_hash
+    from app.services.auth_service import get_password_hash, hash_reset_token
     from app.models.user import RoleEnum
     
     invite_token = secrets.token_urlsafe(32)
@@ -110,19 +117,22 @@ async def invite_counselor(
         password_hash=get_password_hash(temp_password),
         role=RoleEnum.counselor,
         is_verified=False,
-        invite_token=invite_token,
+        invite_token=hash_reset_token(invite_token),
         invite_token_expires_at=datetime.now(timezone.utc) + timedelta(days=7)
     )
     db.add(new_user)
-    await db.flush()
-    
-    profile = CounselorProfile(
-        user_id=new_user.id,
-        bio="",
-        specialization_tags=[],
-    )
-    db.add(profile)
-    await db.commit()
+    try:
+        await db.flush()
+        profile = CounselorProfile(
+            user_id=new_user.id,
+            bio="",
+            specialization_tags=[],
+        )
+        db.add(profile)
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Email already registered")
     
     from app.services.email_service import send_counselor_invite_email
 
@@ -226,6 +236,8 @@ async def get_all_bookings(
     counselor_id: str | None = Query(default=None),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
     """
     Admin: View all bookings platform-wide with optional filters.
@@ -251,11 +263,13 @@ async def get_all_bookings(
     if counselor_id is not None:
         query = query.where(Booking.counselor_id == counselor_id)
     if date_from is not None:
-        query = query.where(Booking.scheduled_start >= date_from)
+        start_bound = datetime.combine(date_from, time.min, tzinfo=MANILA_TZ)
+        query = query.where(Booking.scheduled_start >= start_bound)
     if date_to is not None:
-        query = query.where(Booking.scheduled_start < date_to + timedelta(days=1))
+        end_bound = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=MANILA_TZ)
+        query = query.where(Booking.scheduled_start < end_bound)
 
-    result = await db.execute(query)
+    result = await db.execute(query.limit(limit).offset(offset))
     return result.scalars().all()
 
 
@@ -356,6 +370,8 @@ async def update_content(
     db: AsyncSession = Depends(get_db),
 ):
     """Admin: Update a specific site content entry."""
+    if not _CONTENT_KEY_RE.match(key):
+        raise HTTPException(status_code=400, detail="Invalid content key format")
     result = await db.execute(select(SiteContent).where(SiteContent.key == key))
     content = result.scalar_one_or_none()
     

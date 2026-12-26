@@ -14,7 +14,7 @@ export interface WeeklySlotGridProps {
   highlightLabel?: string;
 }
 
-const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 export function formatLocalDate(d: Date): string {
   const year = d.getFullYear();
@@ -37,6 +37,19 @@ export function getManilaHour(isoString: string): number {
 export function buildManilaSlotIso(dateStr: string, hour: number): string {
   const hrStr = String(hour).padStart(2, "0");
   return `${dateStr}T${hrStr}:00:00+08:00`;
+}
+
+export function formatDisplayDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
+  const date = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return date.toLocaleDateString("en-US", {
+    timeZone: "Asia/Manila",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function getCurrentWeekMonday(): Date {
@@ -66,6 +79,9 @@ export default function WeeklySlotGrid({
   const [dragDay, setDragDay] = useState<string | null>(null);
   const [dragStartHour, setDragStartHour] = useState<number | null>(null);
   const [dragEndHour, setDragEndHour] = useState<number | null>(null);
+  const [mobileDayOverride, setMobileDayOverride] = useState<string | null>(
+    null
+  );
 
   const thisWeekMonday = useMemo(() => getCurrentWeekMonday(), []);
   const isCurrentWeek =
@@ -98,9 +114,23 @@ export default function WeeklySlotGrid({
     );
   }, [weekDays, availableWeeklySlots]);
 
+  const activeMobileDay = useMemo(() => {
+    if (
+      mobileDayOverride &&
+      weekDays.some((d) => d.dateStr === mobileDayOverride)
+    ) {
+      return mobileDayOverride;
+    }
+    const firstWithOpen = weekDays.find(
+      (d) => (availableWeeklySlots[d.dateStr]?.size || 0) > 0
+    );
+    return firstWithOpen?.dateStr || weekDays[0]?.dateStr || "";
+  }, [mobileDayOverride, weekDays, availableWeeklySlots]);
+
   const shiftWeek = (offsetDays: number) => {
     const next = new Date(currentWeekStart);
     next.setDate(next.getDate() + offsetDays);
+    setMobileDayOverride(null);
     onWeekChange(next);
   };
 
@@ -184,7 +214,7 @@ export default function WeeklySlotGrid({
             disabled={isCurrentWeek || loadingSlots}
             onClick={() => shiftWeek(-7)}
             aria-label="Previous week"
-            className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 rounded-xl border border-border-subtle bg-background px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-[4px] border border-outline-variant bg-background px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span
               aria-hidden="true"
@@ -198,8 +228,11 @@ export default function WeeklySlotGrid({
           <button
             type="button"
             disabled={isCurrentWeek || loadingSlots}
-            onClick={() => onWeekChange(thisWeekMonday)}
-            className="min-h-[40px] sm:min-h-[34px] rounded-xl border border-border-subtle bg-background px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onClick={() => {
+              setMobileDayOverride(null);
+              onWeekChange(thisWeekMonday);
+            }}
+            className="min-h-[44px] sm:min-h-[34px] rounded-[4px] border border-outline-variant bg-background px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             This Week
           </button>
@@ -209,7 +242,7 @@ export default function WeeklySlotGrid({
             disabled={loadingSlots}
             onClick={() => shiftWeek(7)}
             aria-label="Next week"
-            className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 rounded-xl border border-border-subtle bg-background px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-[4px] border border-outline-variant bg-background px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span>Next</span>
             <span
@@ -221,52 +254,150 @@ export default function WeeklySlotGrid({
           </button>
         </div>
 
-        <div className="flex items-center gap-4 text-xs text-text-secondary">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-text-secondary">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-primary-light border border-primary/40" />
+            <span className="h-2.5 w-2.5 rounded-full bg-secondary-container border border-secondary/50" />
             Available
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+            <span className="h-2.5 w-2.5 rounded-full bg-secondary" />
             {highlightLabel}
           </span>
           <span className="hidden sm:inline text-text-muted">
-            Tip: Click or drag down for multi-hour sessions (PHT)
+            Click or drag down for multi-hour sessions (PHT)
           </span>
         </div>
       </div>
 
       {/* Empty Week Helper */}
       {!loadingSlots && totalOpenSlots === 0 && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-status-warning/30 bg-status-warning-bg px-4 py-3 text-xs text-status-warning">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-status-warning/30 bg-status-warning-bg px-4 py-3 text-xs text-status-warning">
           <span>
             No open slots found for this week. Try checking the next week.
           </span>
           <button
             type="button"
             onClick={() => shiftWeek(7)}
-            className="shrink-0 font-semibold underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+            className="inline-flex min-h-[44px] sm:min-h-[32px] shrink-0 items-center px-1 font-semibold underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded"
           >
             Go to Next Week
           </button>
         </div>
       )}
 
-      {/* Grid */}
+      {/* Mobile Single-Day View (< sm) */}
+      <div className="space-y-3 sm:hidden">
+        <div
+          role="group"
+          aria-label="Choose a day"
+          className="grid grid-cols-7 gap-1 rounded-[4px] border border-outline-variant bg-surface-container-low p-1"
+        >
+          {weekDays.map((day) => {
+            const count = availableWeeklySlots[day.dateStr]?.size || 0;
+            const active = day.dateStr === activeMobileDay;
+            return (
+              <button
+                key={day.dateStr}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMobileDayOverride(day.dateStr)}
+                className={`flex min-h-[48px] flex-col items-center justify-center rounded-[4px] px-0.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
+                  active
+                    ? "bg-primary text-on-primary"
+                    : "text-text-primary hover:bg-surface-bright"
+                }`}
+              >
+                <span>{day.dayName.slice(0, 2)}</span>
+                <span className="tabular-nums text-[10px] opacity-80">
+                  {day.dateLabel.split(" ")[1]}
+                </span>
+                <span
+                  className={`mt-0.5 text-[9px] tabular-nums ${
+                    active
+                      ? "text-on-primary/90"
+                      : count > 0
+                        ? "text-secondary"
+                        : "text-text-muted"
+                  }`}
+                >
+                  {count > 0 ? `${count}` : "–"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {loadingSlots ? (
+          <div className="space-y-2">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-11 animate-pulse rounded-[4px] bg-surface-muted"
+              />
+            ))}
+          </div>
+        ) : (
+          (() => {
+            const dayObj = weekDays.find((d) => d.dateStr === activeMobileDay);
+            const openHours = HOURS.filter(
+              (h) => !!availableWeeklySlots[activeMobileDay]?.has(h)
+            );
+            if (!dayObj || openHours.length === 0) {
+              return (
+                <div className="rounded-[4px] border border-outline-variant bg-surface-container-low p-4 text-center text-xs text-text-secondary">
+                  No open slots on {dayObj?.fullLabel || "this day"}. Select
+                  another day above.
+                </div>
+              );
+            }
+            return (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-text-primary">
+                  {dayObj.fullLabel} ({openHours.length}{" "}
+                  {openHours.length === 1 ? "slot" : "slots"})
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {openHours.map((hour) => {
+                    const active = !!isHighlighted?.(activeMobileDay, hour);
+                    return (
+                      <button
+                        key={hour}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onSelectRange(activeMobileDay, hour, hour)}
+                        className={`min-h-[44px] rounded-[4px] border px-3 py-2 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
+                          active
+                            ? "border-secondary bg-secondary text-on-secondary"
+                            : "border-secondary/35 bg-secondary-container text-secondary hover:bg-secondary/15"
+                        }`}
+                      >
+                        {formatHour(hour)}
+                        {active ? ` (${highlightLabel})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()
+        )}
+      </div>
+
+      {/* Desktop/Tablet 7-Column Grid (sm+) */}
       <div
         data-lenis-prevent
-        className="overflow-x-auto rounded-2xl border border-border-subtle bg-background"
+        className="hidden sm:block overflow-x-auto rounded-[4px] border border-outline-variant bg-background"
       >
-        <div className="min-w-[640px]">
+        <div className="min-w-[600px]">
           {/* Day Headers */}
-          <div className="grid grid-cols-8 border-b border-border-subtle bg-surface-muted/60">
-            <div className="sticky left-0 z-10 border-r border-border-subtle bg-surface-muted/95 p-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-text-muted backdrop-blur-sm">
+          <div className="grid grid-cols-8 border-b border-outline-variant bg-surface-container-low">
+            <div className="sticky left-0 z-10 border-r border-outline-variant bg-surface-container-low p-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Time
             </div>
             {weekDays.map((day) => (
               <div
                 key={day.dateStr}
-                className="border-l border-border-subtle p-2.5 text-center"
+                className="border-l border-outline-variant p-2.5 text-center"
               >
                 <div className="text-xs font-semibold text-text-primary">
                   {day.dayName}
@@ -284,7 +415,7 @@ export default function WeeklySlotGrid({
               {[1, 2, 3, 4, 5].map((n) => (
                 <div
                   key={n}
-                  className="h-9 animate-pulse rounded-lg bg-surface-muted"
+                  className="h-9 animate-pulse rounded-[4px] bg-surface-muted"
                 />
               ))}
             </div>
@@ -292,9 +423,9 @@ export default function WeeklySlotGrid({
             HOURS.map((hour) => (
               <div
                 key={hour}
-                className="grid grid-cols-8 border-b border-border-subtle last:border-b-0"
+                className="grid grid-cols-8 border-b border-outline-variant last:border-b-0"
               >
-                <div className="sticky left-0 z-10 flex items-center justify-center border-r border-border-subtle bg-background/95 px-2 py-2 text-xs font-medium text-text-secondary tabular-nums backdrop-blur-sm">
+                <div className="sticky left-0 z-10 flex items-center justify-center border-r border-outline-variant bg-background/95 px-2 py-1.5 text-xs font-medium text-text-secondary tabular-nums">
                   {formatHour(hour)}
                 </div>
                 {weekDays.map((day) => {
@@ -306,7 +437,7 @@ export default function WeeklySlotGrid({
                   return (
                     <div
                       key={`${day.dateStr}-${hour}`}
-                      className="border-l border-border-subtle p-1"
+                      className="border-l border-outline-variant p-1"
                     >
                       <button
                         type="button"
@@ -331,11 +462,11 @@ export default function WeeklySlotGrid({
                         onClick={() =>
                           handleTouchOrClick(day.dateStr, hour, isOpen)
                         }
-                        className={`h-10 sm:h-8 w-full rounded-lg text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        className={`h-8 w-full rounded-[4px] text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                           active
-                            ? "bg-primary text-white shadow-sm"
+                            ? "bg-secondary text-on-secondary"
                             : isOpen
-                              ? "bg-primary-light/70 text-primary hover:bg-primary/20 cursor-pointer"
+                              ? "border border-secondary/30 bg-secondary-container text-secondary hover:bg-secondary/20 cursor-pointer"
                               : "bg-surface-muted/40 text-text-muted/40 cursor-not-allowed"
                         }`}
                       >

@@ -6,38 +6,48 @@ import { useCallback, useEffect, useState } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { DetailPageSkeleton, Spinner } from "@/components/ui/LoadingState";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
+import { isSafeDocumentUrl, openSafeDocument } from "@/lib/safeUrl";
 import type { CounselorProfile } from "@/types";
 
 export default function AdminCounselorDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const counselorId = params.id;
+  const { user } = useAuth();
   const { toast, confirm, promptText } = useToast();
 
   const [counselor, setCounselor] = useState<CounselorProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
   const [busyAction, setBusyAction] = useState<
     "approve" | "reject" | "deactivate" | null
   >(null);
 
-  const loadCounselor = useCallback(async () => {
-    try {
-      const data = await api.get<CounselorProfile>(
-        `/admin/counselors/${counselorId}`
-      );
-      setCounselor(data);
-    } catch {
-      toast.error("Unable to load counselor details.");
-    } finally {
-      setLoading(false);
-    }
-  }, [counselorId, toast]);
+  const loadCounselor = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
 
   useEffect(() => {
-    loadCounselor();
-  }, [loadCounselor]);
+    if (user?.role !== "admin") return;
+    let active = true;
+    api
+      .get<CounselorProfile>(`/admin/counselors/${counselorId}`)
+      .then((data) => {
+        if (active) setCounselor(data);
+      })
+      .catch(() => {
+        if (active) toast.error("Unable to load counselor details.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role, counselorId, reloadTick, toast]);
 
   const handleApprove = async () => {
     if (!counselor) return;
@@ -120,7 +130,7 @@ export default function AdminCounselorDetailPage() {
         <div className="space-y-6">
           <Link
             href="/admin/counselors"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-primary"
+            className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 text-sm font-medium text-secondary hover:underline"
           >
             <span
               aria-hidden="true"
@@ -134,13 +144,13 @@ export default function AdminCounselorDetailPage() {
           {loading ? (
             <DetailPageSkeleton label="Loading counselor details…" />
           ) : !counselor ? (
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-8 text-center">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-8 text-center">
               <p className="text-sm text-text-secondary">
                 Counselor record not found.
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 sm:p-8 shadow-ambient space-y-6">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6 sm:p-8 space-y-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div>
                   <h1 className="font-serif text-2xl font-medium text-text-primary">
@@ -157,7 +167,7 @@ export default function AdminCounselorDetailPage() {
                         type="button"
                         disabled={busyAction !== null}
                         onClick={handleApprove}
-                        className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                        className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                       >
                         {busyAction === "approve" ? (
                           <>
@@ -172,7 +182,7 @@ export default function AdminCounselorDetailPage() {
                         type="button"
                         disabled={busyAction !== null}
                         onClick={handleReject}
-                        className="inline-flex items-center gap-2 rounded-xl border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
+                        className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2 rounded-full border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
                       >
                         {busyAction === "reject" ? (
                           <>
@@ -190,7 +200,7 @@ export default function AdminCounselorDetailPage() {
                       type="button"
                       disabled={busyAction !== null}
                       onClick={handleDeactivate}
-                      className="inline-flex items-center gap-2 rounded-xl border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
+                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2 rounded-full border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
                     >
                       {busyAction === "deactivate" ? (
                         <>
@@ -207,7 +217,7 @@ export default function AdminCounselorDetailPage() {
                       type="button"
                       disabled={busyAction !== null}
                       onClick={handleApprove}
-                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
                     >
                       {busyAction === "approve" ? (
                         <>
@@ -238,15 +248,23 @@ export default function AdminCounselorDetailPage() {
                 <div>
                   <dt className="text-xs text-text-muted">Credential File</dt>
                   <dd className="mt-0.5 text-sm">
-                    {counselor.credentials_url ? (
-                      <a
-                        href={counselor.credentials_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-primary hover:underline"
+                    {counselor.credentials_url &&
+                    isSafeDocumentUrl(counselor.credentials_url) ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openSafeDocument(counselor.credentials_url)
+                        }
+                        className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 font-semibold text-secondary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded"
                       >
-                        View Document
-                      </a>
+                        <span
+                          aria-hidden="true"
+                          className="material-symbols-outlined text-[16px]"
+                        >
+                          description
+                        </span>
+                        <span>View Document</span>
+                      </button>
                     ) : (
                       <span className="text-text-muted">Not uploaded</span>
                     )}

@@ -4,11 +4,8 @@ export default function NotFound() {
   return (
     <section className="flex flex-1 items-center bg-background py-24 sm:py-32">
       <div className="mx-auto max-w-container-max px-4 md:px-margin-desktop w-full">
-        <div className="max-w-2xl border-l-2 border-secondary pl-6 sm:pl-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-secondary tabular-nums">
-            404 &bull; Quiet Room
-          </p>
-          <h1 className="mt-3 font-serif text-headline-xl text-primary">
+        <div className="max-w-2xl rounded-[4px] border border-outline-variant bg-surface-bright p-8 sm:p-10">
+          <h1 className="font-serif text-headline-xl text-primary">
             This room is empty, but you are in the right place.
           </h1>
           <p className="mt-4 text-body-lg text-on-surface-variant">

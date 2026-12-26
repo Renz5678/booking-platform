@@ -1,8 +1,17 @@
 // A lightweight fetch wrapper for interacting with the Alaga backend
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || "";
+if (!rawApiUrl && process.env.NODE_ENV === "production" && typeof window !== "undefined") {
+  console.error("NEXT_PUBLIC_API_URL is missing in production.");
+}
 
-type RequestOptions = RequestInit;
+export const API_BASE_URL = (
+  rawApiUrl || (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000")
+).replace(/\/+$/, "");
+
+export type RequestOptions = RequestInit & {
+  skipAuthRefresh?: boolean;
+};
 
 const SKIP_REFRESH_ENDPOINTS = new Set([
   "/auth/login",
@@ -17,6 +26,7 @@ async function refreshSession(): Promise<boolean> {
     refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
     })
       .then((res) => res.ok)
       .catch(() => false)
@@ -27,17 +37,24 @@ async function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
+function normalizeValidationMessage(msg: string): string {
+  const cleaned = msg.replace(/^Value error,\s*/i, "").trim();
+  if (/not a valid email/i.test(cleaned)) {
+    return "Please enter a valid email address.";
+  }
+  return cleaned;
+}
+
 function formatErrorDetail(detail: unknown): string | null {
   if (typeof detail === "string" && detail.trim()) {
-    return detail;
+    return normalizeValidationMessage(detail);
   }
   if (Array.isArray(detail)) {
     const messages = detail
       .map((item) => {
-        if (typeof item === "string") return item;
+        if (typeof item === "string") return normalizeValidationMessage(item);
         if (item && typeof item === "object" && "msg" in item) {
-          const msg = String((item as { msg: unknown }).msg);
-          return msg.replace(/^Value error,\s*/i, "");
+          return normalizeValidationMessage(String((item as { msg: unknown }).msg));
         }
         return null;
       })
@@ -74,17 +91,21 @@ async function fetchApi<T = unknown>(
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
 
-  const headers = new Headers(options.headers || {});
+  const { skipAuthRefresh, ...fetchOptions } = options;
+  const headers = new Headers(fetchOptions.headers || {});
 
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
+  if (!headers.has("Content-Type") && !(fetchOptions.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
+  }
+  if (!headers.has("X-Requested-With")) {
+    headers.set("X-Requested-With", "XMLHttpRequest");
   }
 
   const config: RequestInit = {
-    ...options,
+    ...fetchOptions,
     headers,
     // Ensure cookies (JWT) are included in CORS requests
-    credentials: options.credentials || "include",
+    credentials: fetchOptions.credentials || "include",
   };
 
   const response = await fetch(url, config);
@@ -92,6 +113,7 @@ async function fetchApi<T = unknown>(
   if (
     response.status === 401 &&
     !hasRetried &&
+    !skipAuthRefresh &&
     !SKIP_REFRESH_ENDPOINTS.has(endpoint)
   ) {
     const refreshed = await refreshSession();

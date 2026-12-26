@@ -39,6 +39,9 @@ class Booking(Base):
 
     meeting_link = Column(String, nullable=True)
     google_calendar_event_id = Column(String, nullable=True)
+    client_google_calendar_event_id = Column(String, nullable=True)
+    reminder_24h_sent_at = Column(DateTime(timezone=True), nullable=True)
+    reminder_1h_sent_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

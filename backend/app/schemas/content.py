@@ -1,8 +1,8 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ContentUpdate(BaseModel):
-    value: str
+    value: str = Field(..., max_length=10000)
 
 
 class ContentResponse(BaseModel):

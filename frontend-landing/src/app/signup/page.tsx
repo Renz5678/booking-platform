@@ -6,7 +6,8 @@ import { FormEvent, Suspense, useState } from "react";
 import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
 import { getCaptchaToken } from "@/lib/captcha";
-import { validatePasswordStrength } from "@/lib/validation";
+import { getSafeRedirectPath } from "@/lib/routes";
+import { PASSWORD_RULES_TEXT, validatePasswordStrength } from "@/lib/validation";
 
 function SignupForm() {
   const router = useRouter();
@@ -14,16 +15,15 @@ function SignupForm() {
   const { toast } = useToast();
 
   const rawRedirect = searchParams.get("redirect");
-  const safeRedirect =
-    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
-      ? rawRedirect
-      : null;
+  const safeRedirect = getSafeRedirectPath(rawRedirect);
 
   const [step, setStep] = useState<"register" | "verify">("register");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -36,6 +36,10 @@ function SignupForm() {
     const passwordError = validatePasswordStrength(password);
     if (passwordError) {
       setError(passwordError);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
       return;
     }
 
@@ -105,7 +109,7 @@ function SignupForm() {
   };
 
   return (
-    <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-7 sm:p-9 shadow-ambient">
+    <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">
       <div className="text-center">
         <Link
           href="/"
@@ -155,7 +159,7 @@ function SignupForm() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Juan Dela Cruz"
-              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
 
@@ -174,7 +178,7 @@ function SignupForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
 
@@ -195,7 +199,7 @@ function SignupForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 8 characters"
-                className="w-full rounded-xl border border-border-subtle bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               />
               <button
                 type="button"
@@ -212,14 +216,53 @@ function SignupForm() {
               </button>
             </div>
             <p className="mt-1 text-xs text-text-muted">
-              At least 8 characters recommended.
+              {PASSWORD_RULES_TEXT}
             </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="signup-confirm-password"
+              className="block text-sm font-medium text-text-primary"
+            >
+              Confirm Password
+            </label>
+            <div className="relative mt-1.5">
+              <input
+                id="signup-confirm-password"
+                type={showConfirmPassword ? "text" : "password"}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={
+                  showConfirmPassword
+                    ? "Hide confirm password"
+                    : "Show confirm password"
+                }
+                className="absolute right-1 top-1/2 -translate-y-1/2 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined text-[18px]"
+                >
+                  {showConfirmPassword ? "visibility_off" : "visibility"}
+                </span>
+              </button>
+            </div>
           </div>
 
           <button
             type="submit"
             disabled={isLoading}
-            className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             {isLoading ? (
               <>
@@ -230,15 +273,22 @@ function SignupForm() {
                 <span>Creating account…</span>
               </>
             ) : (
-              <span>Continue</span>
+              <span>Create Account</span>
             )}
           </button>
 
           <p className="text-center text-xs leading-relaxed text-text-muted">
             By creating an account, you agree to our{" "}
             <Link
+              href="/terms"
+              className="inline-flex min-h-[24px] items-center font-medium text-secondary underline"
+            >
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link
               href="/privacy-policy"
-              className="font-medium text-primary hover:underline"
+              className="inline-flex min-h-[24px] items-center font-medium text-secondary underline"
             >
               Privacy Policy
             </Link>{" "}
@@ -271,7 +321,7 @@ function SignupForm() {
           <button
             type="submit"
             disabled={isLoading || otp.length < 6}
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             {isLoading ? (
               <>
@@ -347,11 +397,11 @@ export default function SignupPage() {
 
         <Suspense
           fallback={
-            <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-7 sm:p-9">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">
               <h1 className="font-serif text-headline-lg text-primary">
                 Create your Alaga account
               </h1>
-              <div className="mt-6 h-64 animate-pulse rounded-2xl bg-surface-muted" />
+              <div className="mt-6 h-64 animate-pulse rounded-[4px] bg-surface-muted" />
             </div>
           }
         >

@@ -28,7 +28,11 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(nextConfig, {
-  silent: true,
-  org: "alaga",
-  project: "alaga-frontend",
+  silent: !process.env.CI,
+  org: process.env.SENTRY_ORG || "alaga",
+  project: process.env.SENTRY_PROJECT || "alaga-frontend",
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    deleteSourcemapsAfterUpload: true,
+  },
 });

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
-import { validatePasswordStrength } from "@/lib/validation";
+import { PASSWORD_RULES_TEXT, validatePasswordStrength } from "@/lib/validation";
 
 function CounselorSetupForm() {
   const router = useRouter();
@@ -19,6 +19,7 @@ function CounselorSetupForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -61,7 +62,7 @@ function CounselorSetupForm() {
   };
 
   return (
-    <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-7 sm:p-9 shadow-ambient">
+    <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">
       <div className="text-center">
         <Link
           href="/"
@@ -114,12 +115,24 @@ function CounselorSetupForm() {
             id="setup-email"
             type="email"
             required
+            readOnly={Boolean(initialEmail)}
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              if (!initialEmail) setEmail(e.target.value);
+            }}
             placeholder="counselor@example.com"
-            className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={`mt-1.5 w-full rounded-[4px] border border-outline-variant px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              initialEmail
+                ? "cursor-not-allowed bg-surface-container-low text-on-surface-variant"
+                : "bg-background text-text-primary placeholder:text-text-muted"
+            }`}
           />
+          {initialEmail && (
+            <p className="mt-1 text-xs text-text-muted">
+              Locked to your invited email address.
+            </p>
+          )}
         </div>
 
         <div>
@@ -139,13 +152,13 @@ function CounselorSetupForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 8 characters"
-              className="w-full rounded-xl border border-border-subtle bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span
                 aria-hidden="true"
@@ -155,6 +168,7 @@ function CounselorSetupForm() {
               </span>
             </button>
           </div>
+          <p className="mt-1 text-xs text-text-muted">{PASSWORD_RULES_TEXT}</p>
         </div>
 
         <div>
@@ -164,23 +178,42 @@ function CounselorSetupForm() {
           >
             Confirm Password
           </label>
-          <input
-            id="setup-confirm-password"
-            type={showPassword ? "text" : "password"}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter your password"
-            className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="setup-confirm-password"
+              type={showConfirmPassword ? "text" : "password"}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter your password"
+              className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              aria-label={
+                showConfirmPassword
+                  ? "Hide confirm password"
+                  : "Show confirm password"
+              }
+              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined text-[18px]"
+              >
+                {showConfirmPassword ? "visibility_off" : "visibility"}
+              </span>
+            </button>
+          </div>
         </div>
 
         <button
           type="submit"
           disabled={isLoading || !token}
-          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {isLoading ? (
             <>
@@ -220,7 +253,7 @@ export default function CounselorSetupPage() {
 
         <Suspense
           fallback={
-            <div className="h-96 animate-pulse rounded-3xl border border-border-subtle bg-surface-elevated" />
+            <div className="h-96 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright" />
           }
         >
           <CounselorSetupForm />

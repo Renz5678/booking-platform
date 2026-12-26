@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import WeeklySlotGrid, {
   buildManilaSlotIso,
+  formatDisplayDate,
   formatLocalDate,
   getManilaHour,
   type WeeklySlotMap,
@@ -38,9 +39,13 @@ export default function RescheduleModal({
   onSuccess,
 }: RescheduleModalProps) {
   const { toast } = useToast();
-  const [currentWeekStart, setCurrentWeekStart] = useState<Date>(() =>
-    getMonday(new Date())
-  );
+  const [currentWeekStart, setCurrentWeekStart] = useState<Date>(() => {
+    const startDate = new Date(booking.scheduled_start);
+    const today = new Date();
+    const base =
+      !isNaN(startDate.getTime()) && startDate >= today ? startDate : today;
+    return getMonday(base);
+  });
   const [weeklySlots, setWeeklySlots] = useState<WeeklySlotMap>({});
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [selectedDate, setSelectedDate] = useState("");
@@ -50,42 +55,71 @@ export default function RescheduleModal({
   const [selectedEndHour, setSelectedEndHour] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchWeekSlots = useCallback(
-    async (weekStart: Date) => {
-      setLoadingSlots(true);
-      try {
-        const end = new Date(weekStart);
-        end.setDate(end.getDate() + 6);
-        const startStr = formatLocalDate(weekStart);
-        const endStr = formatLocalDate(end);
+  const currentSessionSummary = (() => {
+    const start = new Date(booking.scheduled_start);
+    const end = new Date(booking.scheduled_end);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return "";
+    const dateLabel = start.toLocaleDateString("en-US", {
+      timeZone: "Asia/Manila",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    const timeFmt = (d: Date) =>
+      d.toLocaleTimeString("en-US", {
+        timeZone: "Asia/Manila",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    return `${dateLabel}, ${timeFmt(start)} – ${timeFmt(end)} PHT`;
+  })();
 
-        const data = await api.get<
-          Record<string, { available?: string[]; occupied?: string[] }>
-        >(
-          `/availability/${booking.counselor_id}/slots?start_date=${startStr}&end_date=${endStr}&duration=60&exclude_booking_id=${encodeURIComponent(booking.id)}`
-        );
+  const originalDurationHours = Math.max(
+    1,
+    Math.round(
+      (new Date(booking.scheduled_end).getTime() -
+        new Date(booking.scheduled_start).getTime()) /
+        3_600_000
+    )
+  );
 
+  useEffect(() => {
+    let active = true;
+    const end = new Date(currentWeekStart);
+    end.setDate(end.getDate() + 6);
+    const startStr = formatLocalDate(currentWeekStart);
+    const endStr = formatLocalDate(end);
+
+    api
+      .get<Record<string, { available?: string[]; occupied?: string[] }>>(
+        `/availability/${booking.counselor_id}/slots?start_date=${startStr}&end_date=${endStr}&duration=${originalDurationHours * 60}&exclude_booking_id=${encodeURIComponent(booking.id)}`
+      )
+      .then((data) => {
+        if (!active) return;
         const map: WeeklySlotMap = {};
         Object.entries(data || {}).forEach(([dateStr, dayData]) => {
           const hours = new Set<number>();
           (dayData?.available || []).forEach((iso) => {
-            hours.add(getManilaHour(iso));
+            if (new Date(iso).getUTCMinutes() === 0) {
+              hours.add(getManilaHour(iso));
+            }
           });
           map[dateStr] = hours;
         });
         setWeeklySlots(map);
-      } catch {
-        setWeeklySlots({});
-      } finally {
-        setLoadingSlots(false);
-      }
-    },
-    [booking.counselor_id, booking.id]
-  );
+      })
+      .catch(() => {
+        if (active) setWeeklySlots({});
+      })
+      .finally(() => {
+        if (active) setLoadingSlots(false);
+      });
 
-  useEffect(() => {
-    fetchWeekSlots(currentWeekStart);
-  }, [currentWeekStart, fetchWeekSlots]);
+    return () => {
+      active = false;
+    };
+  }, [booking.counselor_id, booking.id, currentWeekStart, originalDurationHours]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -134,33 +168,35 @@ export default function RescheduleModal({
       aria-modal="true"
       aria-labelledby="reschedule-modal-title"
       data-lenis-prevent
-      className="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 backdrop-blur-xs animate-fade-in overscroll-contain"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-primary/45 p-4 animate-fade-in overscroll-contain"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border-subtle bg-surface-elevated shadow-2xl animate-scale-in">
-        <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[8px] border border-outline-variant bg-surface-bright shadow-2xl animate-scale-in">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-outline-variant px-4 sm:px-6 py-4">
           <div>
-            <p className="text-xs font-medium text-primary">
-              Reschedule Session
-            </p>
             <h2
               id="reschedule-modal-title"
               className="font-serif text-xl font-medium text-text-primary"
             >
-              Pick a new time with{" "}
+              Reschedule with{" "}
               {booking.counselor_name ||
                 booking.counselor?.user?.full_name ||
                 "your counselor"}
             </h2>
+            {currentSessionSummary && (
+              <p className="mt-1 text-xs text-text-secondary tabular-nums">
+                Current session: {currentSessionSummary}
+              </p>
+            )}
           </div>
           <button
             type="button"
             aria-label="Close reschedule dialog"
             disabled={submitting}
             onClick={onClose}
-            className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-[4px] text-text-muted transition-colors hover:bg-surface-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <span
               aria-hidden="true"
@@ -171,10 +207,11 @@ export default function RescheduleModal({
           </button>
         </div>
 
-        <div data-lenis-prevent className="overflow-y-auto p-6 space-y-5">
+        <div data-lenis-prevent className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
           <WeeklySlotGrid
             currentWeekStart={currentWeekStart}
             onWeekChange={(nextMonday) => {
+              setLoadingSlots(true);
               setCurrentWeekStart(nextMonday);
               setSelectedDate("");
               setSelectedStartHour(null);
@@ -182,10 +219,17 @@ export default function RescheduleModal({
             }}
             availableWeeklySlots={weeklySlots}
             loadingSlots={loadingSlots}
-            onSelectRange={(dateStr, minH, maxH) => {
+            onSelectRange={(dateStr, minH) => {
+              const daySlots = weeklySlots[dateStr];
+              const canFit =
+                daySlots &&
+                Array.from({ length: originalDurationHours }, (_, i) =>
+                  daySlots.has(minH + i)
+                ).every(Boolean);
+              if (!canFit) return;
               setSelectedDate(dateStr);
               setSelectedStartHour(minH);
-              setSelectedEndHour(maxH + 1);
+              setSelectedEndHour(minH + originalDurationHours);
             }}
             isHighlighted={(dateStr, hour) =>
               dateStr === selectedDate &&
@@ -196,59 +240,61 @@ export default function RescheduleModal({
             }
             highlightLabel="New Time"
           />
+        </div>
 
-          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border-subtle bg-background p-4 sm:flex-row sm:items-center">
-            {selectedDate &&
-            selectedStartHour !== null &&
-            selectedEndHour !== null ? (
-              <div>
-                <p className="text-xs text-text-muted">
-                  New Selected Time (PHT)
-                </p>
-                <p className="text-sm font-semibold text-text-primary tabular-nums">
-                  {selectedDate} &bull; {formatHourLabel(selectedStartHour)}{" "}
-                  &ndash; {formatHourLabel(selectedEndHour)}
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm text-text-secondary">
-                Select an open slot above to reschedule your booking.
+        {/* Sticky Footer */}
+        <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-outline-variant bg-surface-bright px-4 sm:px-6 py-3.5 sm:flex-row sm:items-center">
+          {selectedDate &&
+          selectedStartHour !== null &&
+          selectedEndHour !== null ? (
+            <div>
+              <p className="text-xs text-text-muted">
+                New Selected Time (PHT)
               </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={onClose}
-                className="min-h-[44px] sm:min-h-[38px] rounded-xl border border-border-subtle bg-surface-elevated px-4 py-2 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={
-                  submitting ||
-                  !selectedDate ||
-                  selectedStartHour === null ||
-                  selectedEndHour === null
-                }
-                onClick={handleConfirm}
-                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {submitting ? (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
-                    />
-                    <span>Updating…</span>
-                  </>
-                ) : (
-                  <span>Confirm New Time</span>
-                )}
-              </button>
+              <p className="text-sm font-semibold text-text-primary tabular-nums">
+                {formatDisplayDate(selectedDate)},{" "}
+                {formatHourLabel(selectedStartHour)} &ndash;{" "}
+                {formatHourLabel(selectedEndHour)}
+              </p>
             </div>
+          ) : (
+            <p className="text-xs sm:text-sm text-text-secondary">
+              Select an open slot above to reschedule your booking.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={onClose}
+              className="min-h-[44px] sm:min-h-[38px] rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={
+                submitting ||
+                !selectedDate ||
+                selectedStartHour === null ||
+                selectedEndHour === null
+              }
+              onClick={handleConfirm}
+              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+            >
+              {submitting ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
+                  />
+                  <span>Updating…</span>
+                </>
+              ) : (
+                <span>Confirm New Time</span>
+              )}
+            </button>
           </div>
         </div>
       </div>

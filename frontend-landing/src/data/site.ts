@@ -80,7 +80,7 @@ export const trustCommitments = [
   },
   {
     label: "Human Desk",
-    title: "Real support when stuck",
+    title: "Direct support when stuck",
     body: "Need help choosing a focus area or verifying a payment receipt? Message our care desk anytime.",
   },
 ];
@@ -101,6 +101,7 @@ export const fallbackCounselors: FeaturedCounselor[] = [
     ],
     bio: "Licensed Guidance Counselor, Values Education Teacher, Mental Health Advocate, and Career Development Advocate passionate about guiding learners in their personal, academic, and career growth while promoting positive values, resilience, and holistic development to help students become responsible, confident, and future-ready.",
     photo_url: null,
+    rate: 1500,
     isLive: false,
   },
   {
@@ -115,6 +116,7 @@ export const fallbackCounselors: FeaturedCounselor[] = [
     ],
     bio: "Teacher III at Gen. T. De Leon National High School and Certified Career Guidance Advocate championing Personal, Academic, Career, and Social Development—equipping students with life skills, decision-making tools, and career pathways in a safe, supportive space where no learner is left behind.",
     photo_url: null,
+    rate: 1500,
     isLive: false,
   },
   {
@@ -129,6 +131,7 @@ export const fallbackCounselors: FeaturedCounselor[] = [
     ],
     bio: "Licensed Guidance Counselor, Mental Health Advocate, and Licensed Professional Teacher serving as Instructor and University Counselor at Pampanga State Agricultural University—committed to creating safe, supportive, and empowering learning environments that inspire lifelong learning and help students reach their fullest potential.",
     photo_url: null,
+    rate: 1500,
     isLive: false,
   },
 ];

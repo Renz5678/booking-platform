@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { api, ApiError } from "@/lib/api";
+import { api, API_BASE_URL, ApiError } from "@/lib/api";
 import type { AvailabilityBlock } from "@/types";
 
 const DAYS = [
@@ -74,33 +76,51 @@ function setToBlocks(set: Set<string>) {
   return blocks;
 }
 
-export default function CounselorAvailabilityPage() {
-  const { toast } = useToast();
+function CounselorAvailabilityContent() {
+  const { user } = useAuth();
+  const { toast, confirm } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
   const [savedSnapshot, setSavedSnapshot] = useState<string>("");
+  const [mobileDay, setMobileDay] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const loadAvailability = useCallback(async () => {
-    try {
-      const blocks = await api.get<AvailabilityBlock[]>(
-        "/availability/me/blocks"
-      );
-      if (Array.isArray(blocks)) {
-        const set = blocksToSet(blocks);
-        setSelectedSlots(set);
-        setSavedSnapshot(Array.from(set).sort().join(","));
-      }
-    } catch {
-      toast.error("Unable to load your weekly availability.");
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  const calendarParam = searchParams.get("calendar");
 
   useEffect(() => {
-    loadAvailability();
-  }, [loadAvailability]);
+    if (!calendarParam) return;
+    if (calendarParam === "connected") {
+      toast.success("Google Calendar connected.");
+    } else if (calendarParam === "error") {
+      toast.error("Unable to connect Google Calendar. Please try again.");
+    }
+    router.replace("/counselor/availability", { scroll: false });
+  }, [calendarParam, toast, router]);
+
+  useEffect(() => {
+    if (user?.role !== "counselor") return;
+    let active = true;
+    api
+      .get<AvailabilityBlock[]>("/availability/me/blocks")
+      .then((blocks) => {
+        if (active && Array.isArray(blocks)) {
+          const set = blocksToSet(blocks);
+          setSelectedSlots(set);
+          setSavedSnapshot(Array.from(set).sort().join(","));
+        }
+      })
+      .catch(() => {
+        if (active) toast.error("Unable to load your weekly availability.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role, toast]);
 
   const hasUnsavedChanges =
     Array.from(selectedSlots).sort().join(",") !== savedSnapshot;
@@ -125,15 +145,33 @@ export default function CounselorAvailabilityPage() {
     setSelectedSlots(next);
   };
 
-  const clearAll = () => {
+  const clearAll = async () => {
+    if (selectedSlots.size === 0) return;
+    const ok = await confirm({
+      title: "Clear all open hours?",
+      message:
+        "This removes all selected recurring weekly slots. Changes are not saved until you click Save Availability.",
+      confirmText: "Clear All",
+      cancelText: "Keep Hours",
+      variant: "danger",
+    });
+    if (!ok) return;
     setSelectedSlots(new Set());
+  };
+
+  const discardChanges = () => {
+    if (!savedSnapshot) {
+      setSelectedSlots(new Set());
+      return;
+    }
+    setSelectedSlots(new Set(savedSnapshot.split(",").filter(Boolean)));
   };
 
   const handleSave = async () => {
     setSaving(true);
     try {
       const blocks = setToBlocks(selectedSlots);
-      await api.put("/availability/me/blocks", { blocks });
+      await api.put("/availability/me/blocks", blocks);
       setSavedSnapshot(Array.from(selectedSlots).sort().join(","));
       toast.success("Weekly availability saved.");
     } catch (err) {
@@ -150,10 +188,10 @@ export default function CounselorAvailabilityPage() {
   return (
     <ProtectedRoute allowedRoles={["counselor"]}>
       <DashboardLayout role="counselor">
-        <div className="space-y-6">
+        <div className="space-y-6 pb-24">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-serif text-headline-lg text-text-primary">
                   Weekly Availability
                 </h1>
@@ -163,23 +201,34 @@ export default function CounselorAvailabilityPage() {
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-sm text-text-secondary">
-                Set your recurring weekly hours in Philippine Time (UTC+8).
+              <p className="mt-1 text-sm text-text-secondary tabular-nums">
+                Set your recurring weekly hours in Philippine Time (UTC+8).{" "}
+                <strong className="text-text-primary">
+                  {selectedSlots.size} open{" "}
+                  {selectedSlots.size === 1 ? "hour" : "hours"} / week
+                </strong>
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href={`${API_BASE_URL}/calendar/google/login`}
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+              >
+                Connect Google Calendar
+              </a>
               <button
                 type="button"
                 onClick={applyWeekdaysPreset}
-                className="rounded-xl border border-border-subtle bg-surface-elevated px-3.5 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="min-h-[44px] sm:min-h-[38px] rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
                 Weekdays 9 AM–5 PM
               </button>
               <button
                 type="button"
+                disabled={selectedSlots.size === 0}
                 onClick={clearAll}
-                className="rounded-xl border border-border-subtle bg-surface-elevated px-3.5 py-2 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="min-h-[44px] sm:min-h-[38px] rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface-muted disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
                 Clear All
               </button>
@@ -187,23 +236,112 @@ export default function CounselorAvailabilityPage() {
                 type="button"
                 disabled={saving || !hasUnsavedChanges}
                 onClick={handleSave}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
                 {saving ? "Saving…" : "Save Availability"}
               </button>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-border-subtle bg-surface-elevated shadow-ambient">
+          {!hasUnsavedChanges && !loading && (
+            <p className="text-xs text-text-muted">
+              No unsaved changes. Toggle hours below to update your schedule.
+            </p>
+          )}
+
+          {/* Mobile Single-Day Selector (< md) */}
+          <div className="space-y-3 md:hidden">
+            <div
+              role="group"
+              aria-label="Choose day to edit"
+              className="grid grid-cols-7 gap-1 rounded-[4px] border border-outline-variant bg-surface-container-low p-1"
+            >
+              {DAYS.map((d) => {
+                const count = HOURS.filter((h) =>
+                  selectedSlots.has(slotKey(d.index, h))
+                ).length;
+                const active = mobileDay === d.index;
+                return (
+                  <button
+                    key={d.index}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setMobileDay(d.index)}
+                    className={`flex min-h-[48px] flex-col items-center justify-center rounded-[4px] px-0.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
+                      active
+                        ? "bg-primary text-on-primary"
+                        : "text-text-primary hover:bg-surface-bright"
+                    }`}
+                  >
+                    <span>{d.label.slice(0, 2)}</span>
+                    <span
+                      className={`mt-0.5 text-[10px] tabular-nums ${
+                        active
+                          ? "text-on-primary/90"
+                          : count > 0
+                            ? "text-secondary"
+                            : "text-text-muted"
+                      }`}
+                    >
+                      {count}h
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {loading ? (
+              <div className="space-y-2">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <div
+                    key={n}
+                    className="h-12 animate-pulse rounded-[4px] bg-surface-muted"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="divide-y divide-outline-variant rounded-[4px] border border-outline-variant bg-surface-bright">
+                {HOURS.map((hour) => {
+                  const dayObj = DAYS[mobileDay];
+                  const active = selectedSlots.has(slotKey(dayObj.index, hour));
+                  return (
+                    <button
+                      key={hour}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleSlot(dayObj.index, hour)}
+                      className="flex min-h-[48px] w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary"
+                    >
+                      <span className="text-sm font-medium text-text-primary tabular-nums">
+                        {formatHour(hour)}
+                      </span>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          active
+                            ? "bg-secondary-container text-secondary border border-secondary/35"
+                            : "bg-surface-container-low text-text-muted"
+                        }`}
+                      >
+                        {active ? "Open" : "Closed"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop/Tablet 7-Column Grid (md+) */}
+          <div className="hidden md:block overflow-x-auto rounded-[4px] border border-outline-variant bg-surface-bright">
             <div className="min-w-[640px]">
-              <div className="grid grid-cols-8 border-b border-border-subtle bg-surface-muted/60">
+              <div className="grid grid-cols-8 border-b border-outline-variant bg-surface-container-low">
                 <div className="p-3 text-center text-xs font-semibold uppercase tracking-wider text-text-muted">
                   Time
                 </div>
                 {DAYS.map((d) => (
                   <div
                     key={d.index}
-                    className="border-l border-border-subtle p-3 text-center text-xs font-semibold text-text-primary"
+                    className="border-l border-outline-variant p-3 text-center text-xs font-semibold text-text-primary"
                   >
                     {d.label}
                   </div>
@@ -215,7 +353,7 @@ export default function CounselorAvailabilityPage() {
                   {[1, 2, 3, 4, 5].map((n) => (
                     <div
                       key={n}
-                      className="h-9 animate-pulse rounded-lg bg-surface-muted"
+                      className="h-9 animate-pulse rounded-[4px] bg-surface-muted"
                     />
                   ))}
                 </div>
@@ -223,7 +361,7 @@ export default function CounselorAvailabilityPage() {
                 HOURS.map((hour) => (
                   <div
                     key={hour}
-                    className="grid grid-cols-8 border-b border-border-subtle last:border-b-0"
+                    className="grid grid-cols-8 border-b border-outline-variant last:border-b-0"
                   >
                     <div className="flex items-center justify-center px-2 py-2 text-xs font-medium text-text-secondary tabular-nums">
                       {formatHour(hour)}
@@ -235,7 +373,7 @@ export default function CounselorAvailabilityPage() {
                       return (
                         <div
                           key={`${day.index}-${hour}`}
-                          className="border-l border-border-subtle p-1.5"
+                          className="border-l border-outline-variant p-1.5"
                         >
                           <button
                             type="button"
@@ -244,9 +382,9 @@ export default function CounselorAvailabilityPage() {
                               active ? "Available" : "Unavailable"
                             }`}
                             onClick={() => toggleSlot(day.index, hour)}
-                            className={`h-8 w-full rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                            className={`h-9 w-full rounded-[4px] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                               active
-                                ? "bg-primary text-white shadow-sm"
+                                ? "border border-secondary/35 bg-secondary-container text-secondary hover:bg-secondary/20"
                                 : "bg-background text-text-muted hover:bg-surface-muted"
                             }`}
                           >
@@ -260,8 +398,52 @@ export default function CounselorAvailabilityPage() {
               )}
             </div>
           </div>
+
+          {/* Sticky Unsaved Changes Bar */}
+          {hasUnsavedChanges && (
+            <div className="fixed bottom-4 left-4 right-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-[4px] border border-primary/30 bg-surface-bright px-4 py-3 shadow-lg">
+              <p className="text-xs sm:text-sm font-medium text-text-primary tabular-nums">
+                Unsaved changes ({selectedSlots.size} open{" "}
+                {selectedSlots.size === 1 ? "hour" : "hours"} / week)
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={discardChanges}
+                  className="min-h-[44px] sm:min-h-[36px] rounded-full border border-outline-variant bg-surface-bright px-4 py-1.5 text-xs font-semibold text-text-primary hover:bg-surface-muted disabled:opacity-50"
+                >
+                  Discard changes
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSave}
+                  className="min-h-[44px] sm:min-h-[36px] rounded-full bg-primary px-5 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {saving ? "Saving…" : "Save Availability"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </DashboardLayout>
     </ProtectedRoute>
+  );
+}
+
+export default function CounselorAvailabilityPage() {
+  return (
+    <Suspense
+      fallback={
+        <ProtectedRoute allowedRoles={["counselor"]}>
+          <DashboardLayout role="counselor">
+            <div className="h-64 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright" />
+          </DashboardLayout>
+        </ProtectedRoute>
+      }
+    >
+      <CounselorAvailabilityContent />
+    </Suspense>
   );
 }

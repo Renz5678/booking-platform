@@ -19,26 +19,61 @@ from app.services.calendar_service import (
 logger = logging.getLogger(__name__)
 
 
+async def is_counselor_google_calendar_busy(
+    db: AsyncSession, counselor_id: str, start_time, end_time
+) -> bool:
+    """Checks Google Calendar freeBusy outside of any FOR UPDATE lock."""
+    start_manila = to_manila(start_time)
+    end_manila = to_manila(end_time)
+    if end_manila <= start_manila:
+        return False
+
+    pre_profile_res = await db.execute(
+        select(CounselorProfile).where(CounselorProfile.id == counselor_id)
+    )
+    pre_profile = pre_profile_res.scalar_one_or_none()
+    if not pre_profile or not (pre_profile.is_verified and pre_profile.is_active):
+        return False
+
+    if pre_profile.google_calendar_connected and pre_profile.google_refresh_token:
+        try:
+            refresh_token = decrypt_token(pre_profile.google_refresh_token)
+            return await check_google_calendar_busy(refresh_token, start_manila, end_manila)
+        except Exception as e:
+            logger.error("Failed to check Google Calendar busy status for counselor %s: %s", counselor_id, e)
+    return False
+
+
 async def check_counselor_availability(
-    db: AsyncSession, counselor_id: str, start_time, end_time, exclude_booking_id: str | None = None
+    db: AsyncSession,
+    counselor_id: str,
+    start_time,
+    end_time,
+    exclude_booking_id: str | None = None,
+    check_google_calendar: bool = True,
 ) -> bool:
     """
     Checks whether a counselor can be booked during [start_time, end_time]:
-      1. Acquires a row-level lock on CounselorProfile to serialize concurrent booking checks.
-      2. Verifies the requested window falls inside the counselor's configured Availability blocks.
-      3. Checks for overlapping pending_payment/confirmed bookings.
-      4. Checks Google Calendar freeBusy if connected.
+      1. Optionally checks Google Calendar freeBusy BEFORE acquiring DB row locks.
+      2. Acquires a row-level lock on CounselorProfile to serialize concurrent booking checks.
+      3. Verifies the requested window falls inside the counselor's configured Availability blocks.
+      4. Checks for overlapping pending_payment/confirmed bookings.
     """
     start_manila = to_manila(start_time)
     end_manila = to_manila(end_time)
     if end_manila <= start_manila:
         return False
 
+    if check_google_calendar:
+        if await is_counselor_google_calendar_busy(db, counselor_id, start_manila, end_manila):
+            return False
+
     # Acquire row-level lock on counselor profile to serialize concurrent booking attempts
     profile_result = await db.execute(
         select(CounselorProfile)
         .where(CounselorProfile.id == counselor_id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     profile = profile_result.scalar_one_or_none()
     if not profile or not (profile.is_verified and profile.is_active):
@@ -98,16 +133,6 @@ async def check_counselor_availability(
         if to_manila(existing.scheduled_start) < end_manila and to_manila(existing.scheduled_end) > start_manila:
             return False
 
-    # Check Google Calendar if connected
-    if profile.google_calendar_connected and profile.google_refresh_token:
-        try:
-            refresh_token = decrypt_token(profile.google_refresh_token)
-            is_busy = await check_google_calendar_busy(refresh_token, start_manila, end_manila)
-            if is_busy:
-                return False
-        except Exception as e:
-            logger.error("Failed to check Google Calendar busy status for counselor %s: %s", counselor_id, e)
-
     return True
 
 
@@ -120,36 +145,53 @@ async def cancel_stale_pending_bookings(db: AsyncSession, max_age_minutes: int =
     Returns the number of cancelled bookings.
     """
     from datetime import datetime, timedelta, timezone
-    from sqlalchemy.orm import selectinload
 
     cutoff_time = datetime.now(timezone.utc) - timedelta(minutes=max_age_minutes)
+    now_manila = datetime.now(MANILA_TZ)
 
-    # Find stale unpaid bookings (never cancel if client already uploaded proof)
+    # Lock only Booking rows (skip_locked prevents races with counselor verification/proof upload
+    # and avoids Postgres rejecting FOR UPDATE on the nullable side of an outer join).
     result = await db.execute(
         select(Booking)
         .outerjoin(Payment, Payment.booking_id == Booking.id)
-        .options(selectinload(Booking.payment))
         .where(
             and_(
                 Booking.status == BookingStatus.pending_payment,
-                Booking.created_at < cutoff_time,
                 or_(
-                    Payment.id.is_(None),
+                    Booking.scheduled_start <= now_manila,
                     and_(
-                        Payment.proof_url.is_(None),
-                        Payment.provider_payment_id.is_(None),
+                        Booking.created_at < cutoff_time,
+                        or_(
+                            Payment.id.is_(None),
+                            and_(
+                                Payment.proof_url.is_(None),
+                                Payment.provider_payment_id.is_(None),
+                            ),
+                        ),
                     ),
                 ),
             )
         )
+        .with_for_update(of=Booking, skip_locked=True)
     )
     stale_bookings = result.scalars().all()
 
     count = 0
     for booking in stale_bookings:
+        if booking.status != BookingStatus.pending_payment:
+            continue
+        is_past_due = to_manila(booking.scheduled_start) <= now_manila
+        pay_res = await db.execute(
+            select(Payment)
+            .where(Payment.booking_id == booking.id)
+            .with_for_update(skip_locked=True)
+        )
+        payment = pay_res.scalar_one_or_none()
+        if not is_past_due and payment and (payment.proof_url or payment.provider_payment_id):
+            continue
         booking.status = BookingStatus.cancelled
-        if booking.payment:
-            booking.payment.status = PaymentStatus.failed
+        if payment:
+            payment.status = PaymentStatus.failed
         count += 1
 
     if count > 0:

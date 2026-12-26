@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
 import type { CounselorProfile } from "@/types";
@@ -11,10 +12,12 @@ import type { CounselorProfile } from "@/types";
 type CounselorTab = "pending" | "active" | "deactivated";
 
 export default function AdminCounselorsPage() {
+  const { user } = useAuth();
   const { toast, confirm, promptText } = useToast();
   const [tab, setTab] = useState<CounselorTab>("pending");
   const [counselors, setCounselors] = useState<CounselorProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Invite modal
@@ -23,25 +26,39 @@ export default function AdminCounselorsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviting, setInviting] = useState(false);
 
-  const loadCounselors = useCallback(async () => {
+  const loadCounselors = useCallback(() => {
     setLoading(true);
-    try {
-      const endpoint =
-        tab === "pending"
-          ? "/admin/counselors/pending"
-          : `/admin/counselors?status=${tab}`;
-      const data = await api.get<CounselorProfile[]>(endpoint);
-      setCounselors(Array.isArray(data) ? data : []);
-    } catch {
-      toast.error("Unable to load counselors list.");
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, toast]);
+    setReloadTick((t) => t + 1);
+  }, []);
 
   useEffect(() => {
-    loadCounselors();
-  }, [loadCounselors]);
+    if (user?.role !== "admin") return;
+    let active = true;
+    const endpoint =
+      tab === "pending" ? "/admin/counselors/pending" : "/admin/counselors";
+    api
+      .get<CounselorProfile[]>(endpoint)
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data) ? data : [];
+        const filtered =
+          tab === "active"
+            ? list.filter((c) => c.is_verified && c.is_active)
+            : tab === "deactivated"
+              ? list.filter((c) => !c.is_active)
+              : list;
+        setCounselors(filtered);
+      })
+      .catch(() => {
+        if (active) toast.error("Unable to load counselors list.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role, tab, reloadTick, toast]);
 
   useEffect(() => {
     if (!showInvite) return;
@@ -173,7 +190,7 @@ export default function AdminCounselorsPage() {
             <button
               type="button"
               onClick={() => setShowInvite(true)}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <span
                 aria-hidden="true"
@@ -185,9 +202,9 @@ export default function AdminCounselorsPage() {
             </button>
           </div>
 
-          {/* Tabs */}
+          {/* Filters */}
           <div
-            role="tablist"
+            role="group"
             aria-label="Filter counselors by status"
             className="flex flex-wrap gap-2"
           >
@@ -197,14 +214,13 @@ export default function AdminCounselorsPage() {
                 return (
                   <button
                     key={t}
-                    role="tab"
                     type="button"
-                    aria-selected={active}
+                    aria-pressed={active}
                     onClick={() => setTab(t)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-[44px] sm:min-h-[36px] rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                       active
-                        ? "bg-primary text-white shadow-sm"
-                        : "border border-border-subtle bg-surface-elevated text-text-secondary hover:bg-surface-muted"
+                        ? "bg-primary text-on-primary"
+                        : "border border-outline-variant bg-surface-bright text-text-secondary hover:bg-surface-muted"
                     }`}
                   >
                     {t}
@@ -219,12 +235,12 @@ export default function AdminCounselorsPage() {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-24 animate-pulse rounded-2xl border border-border-subtle bg-surface-elevated"
+                  className="h-24 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright"
                 />
               ))}
             </div>
           ) : counselors.length === 0 ? (
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-10 text-center shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-10 text-center">
               <p className="text-sm text-text-secondary">
                 No {tab} counselors found.
               </p>
@@ -234,26 +250,28 @@ export default function AdminCounselorsPage() {
               {counselors.map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-[4px] border border-outline-variant bg-surface-bright p-5 sm:flex-row sm:items-center"
                 >
                   <div>
                     <h2 className="text-base font-semibold text-text-primary">
                       {c.user?.full_name || "Counselor"}
                     </h2>
-                    <p className="text-xs text-text-secondary">
-                      {c.user?.email} &bull;{" "}
-                      {c.credentials_url
-                        ? "Credentials uploaded"
-                        : "No credentials"}
+                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary">
+                      <span>{c.user?.email}</span>
+                      <span>
+                        {c.credentials_url
+                          ? "Credentials uploaded"
+                          : "No credentials"}
+                      </span>
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/admin/counselors/${c.id}`}
-                      className="rounded-xl border border-border-subtle bg-background px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-surface-muted"
+                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary hover:bg-surface-muted"
                     >
-                      Details
+                      View details
                     </Link>
 
                     {tab === "pending" && (
@@ -262,7 +280,7 @@ export default function AdminCounselorsPage() {
                           type="button"
                           disabled={busyId === c.id}
                           onClick={() => handleApprove(c)}
-                          className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                         >
                           Approve
                         </button>
@@ -270,7 +288,7 @@ export default function AdminCounselorsPage() {
                           type="button"
                           disabled={busyId === c.id}
                           onClick={() => handleReject(c)}
-                          className="rounded-xl border border-status-danger/30 bg-status-danger-bg px-3.5 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-full border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
                         >
                           Reject
                         </button>
@@ -282,7 +300,7 @@ export default function AdminCounselorsPage() {
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => handleDeactivate(c)}
-                        className="rounded-xl border border-status-danger/30 bg-status-danger-bg px-3.5 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
+                        className="min-h-[44px] sm:min-h-[36px] rounded-full border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger hover:bg-status-danger hover:text-white disabled:opacity-50"
                       >
                         Deactivate
                       </button>
@@ -293,7 +311,7 @@ export default function AdminCounselorsPage() {
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => handleApprove(c)}
-                        className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                        className="min-h-[44px] sm:min-h-[36px] rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                       >
                         Reactivate
                       </button>
@@ -311,14 +329,14 @@ export default function AdminCounselorsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="invite-modal-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/50 p-4 backdrop-blur-xs animate-fade-in overscroll-contain"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-primary/45 p-4 animate-fade-in overscroll-contain"
             onClick={(e) => {
               if (e.target === e.currentTarget && !inviting) {
                 setShowInvite(false);
               }
             }}
           >
-            <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface-elevated p-6 shadow-2xl animate-scale-in">
+            <div className="w-full max-w-md rounded-[8px] border border-outline-variant bg-surface-bright p-6 shadow-2xl animate-scale-in">
               <div className="flex items-center justify-between">
                 <h2
                   id="invite-modal-title"
@@ -357,7 +375,7 @@ export default function AdminCounselorsPage() {
                     value={inviteName}
                     onChange={(e) => setInviteName(e.target.value)}
                     placeholder="Dr. Maria Clara"
-                    className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                   />
                 </div>
                 <div>
@@ -374,7 +392,7 @@ export default function AdminCounselorsPage() {
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="counselor@example.com"
-                    className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                   />
                 </div>
                 <div className="flex justify-end gap-2.5 pt-2">
@@ -382,14 +400,14 @@ export default function AdminCounselorsPage() {
                     type="button"
                     disabled={inviting}
                     onClick={() => setShowInvite(false)}
-                    className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-primary hover:bg-surface-muted"
+                    className="min-h-[44px] sm:min-h-[36px] rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary hover:bg-surface-muted"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={inviting}
-                    className="rounded-xl bg-primary px-5 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                    className="min-h-[44px] sm:min-h-[36px] rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                   >
                     {inviting ? "Sending…" : "Send Invitation"}
                   </button>

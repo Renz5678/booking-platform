@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from functools import lru_cache
+import threading
+import time
 
 import dns.exception
 import dns.resolver
@@ -777,13 +778,41 @@ def assert_non_disposable_email(email: str) -> str:
     return normalized
 
 
-@lru_cache(maxsize=512)
+_DNS_CACHE: dict[str, tuple[bool, float]] = {}
+_DNS_CACHE_LOCK = threading.Lock()
+_DNS_CACHE_TTL_SECONDS = 900.0
+_DNS_CACHE_MAX_SIZE = 512
+
+
+def _cache_dns_result(domain: str, valid: bool) -> None:
+    with _DNS_CACHE_LOCK:
+        if len(_DNS_CACHE) >= _DNS_CACHE_MAX_SIZE:
+            now = time.monotonic()
+            expired = [k for k, (_, exp) in _DNS_CACHE.items() if exp <= now]
+            for k in expired:
+                del _DNS_CACHE[k]
+            if len(_DNS_CACHE) >= _DNS_CACHE_MAX_SIZE:
+                oldest = next(iter(_DNS_CACHE))
+                del _DNS_CACHE[oldest]
+        _DNS_CACHE[domain] = (valid, time.monotonic() + _DNS_CACHE_TTL_SECONDS)
+
+
 def _has_valid_mail_dns_sync(domain: str) -> bool:
     """
     Verify via DNS that `domain` can receive email:
       - Checks MX records first (rejecting RFC 7505 null MX '.').
       - Falls back to A/AAAA records per RFC 5321 if no MX record exists.
+    Never caches transient DNSException timeouts.
     """
+    now = time.monotonic()
+    with _DNS_CACHE_LOCK:
+        cached = _DNS_CACHE.get(domain)
+        if cached is not None:
+            valid, expires_at = cached
+            if expires_at > now:
+                return valid
+            del _DNS_CACHE[domain]
+
     resolver = dns.resolver.Resolver()
     resolver.timeout = 2.0
     resolver.lifetime = 3.0
@@ -793,7 +822,9 @@ def _has_valid_mail_dns_sync(domain: str) -> bool:
         for rdata in mx_answers:
             exchange = str(rdata.exchange).strip()
             if exchange and exchange != ".":
+                _cache_dns_result(domain, True)
                 return True
+        _cache_dns_result(domain, False)
         return False
     except (dns.resolver.NoAnswer, dns.resolver.NoNameservers):
         # Fallback to A/AAAA per RFC 5321
@@ -801,11 +832,19 @@ def _has_valid_mail_dns_sync(domain: str) -> bool:
             try:
                 answers = resolver.resolve(domain, rtype)
                 if len(answers) > 0:
+                    _cache_dns_result(domain, True)
                     return True
-            except dns.exception.DNSException:
+            except dns.resolver.NoAnswer:
                 continue
+            except dns.resolver.NXDOMAIN:
+                _cache_dns_result(domain, False)
+                return False
+            except dns.exception.DNSException:
+                return False
+        _cache_dns_result(domain, False)
         return False
     except dns.resolver.NXDOMAIN:
+        _cache_dns_result(domain, False)
         return False
     except dns.exception.DNSException as exc:
         logger.warning("DNS lookup error for email domain %s: %s", domain, exc)

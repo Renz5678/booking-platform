@@ -93,7 +93,7 @@ async def upload_my_credentials(
             detail="Unsupported file type. Please upload PDF, JPG, or PNG.",
         )
 
-    content = await file.read()
+    content = await file.read(MAX_CREDENTIAL_BYTES + 1)
     if len(content) > MAX_CREDENTIAL_BYTES:
         raise HTTPException(status_code=400, detail="File exceeds 5MB limit.")
     if not validate_upload_magic_bytes(content, file.content_type):
@@ -134,7 +134,7 @@ async def upload_my_gcash_qr(
             detail="Unsupported file type. Please upload JPG or PNG.",
         )
 
-    content = await file.read()
+    content = await file.read(MAX_CREDENTIAL_BYTES + 1)
     if len(content) > MAX_CREDENTIAL_BYTES:
         raise HTTPException(status_code=400, detail="File exceeds 5MB limit.")
     if not validate_upload_magic_bytes(content, file.content_type):
@@ -166,14 +166,17 @@ async def get_my_counselor_stats(
     if not counselor:
         raise HTTPException(status_code=404, detail="Counselor profile not found")
 
+    from datetime import datetime
     from sqlalchemy import func
 
     from app.models.booking import Booking, BookingStatus
+    from app.services.calendar_service import MANILA_TZ
 
     result = await db.execute(
         select(func.count(Booking.id))
         .where(Booking.counselor_id == counselor.id)
         .where(Booking.status == BookingStatus.confirmed)
+        .where(Booking.scheduled_end >= datetime.now(MANILA_TZ))
     )
     upcoming_sessions = result.scalar_one_or_none() or 0
 

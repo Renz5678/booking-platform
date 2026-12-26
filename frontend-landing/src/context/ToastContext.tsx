@@ -110,30 +110,43 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Focus & Escape handling for modals
-  useEffect(() => {
-    if (!confirmState && !promptState) return;
+  const confirmOpen = confirmState !== null;
+  const promptOpen = promptState !== null;
+  const confirmResolveRef = useRef<((v: boolean) => void) | null>(null);
+  const promptResolveRef = useRef<((v: string | null) => void) | null>(null);
 
-    if (confirmState) {
+  useEffect(() => {
+    confirmResolveRef.current = confirmState?.resolve ?? null;
+  }, [confirmState]);
+
+  useEffect(() => {
+    promptResolveRef.current = promptState?.resolve ?? null;
+  }, [promptState]);
+
+  // Focus & Escape handling for modals (depends only on open booleans, not keystrokes)
+  useEffect(() => {
+    if (!confirmOpen && !promptOpen) return;
+
+    if (confirmOpen) {
       setTimeout(() => confirmCancelRef.current?.focus(), 0);
-    } else if (promptState) {
+    } else if (promptOpen) {
       setTimeout(() => promptInputRef.current?.focus(), 0);
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (confirmState) {
-          confirmState.resolve(false);
+        if (confirmOpen && confirmResolveRef.current) {
+          confirmResolveRef.current(false);
           setConfirmState(null);
-        } else if (promptState) {
-          promptState.resolve(null);
+        } else if (promptOpen && promptResolveRef.current) {
+          promptResolveRef.current(null);
           setPromptState(null);
         }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [confirmState, promptState]);
+  }, [confirmOpen, promptOpen]);
 
   const toastApi = React.useMemo(
     () => ({
@@ -172,7 +185,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div
               key={item.id}
               role="status"
-              className={`pointer-events-auto flex items-start gap-3 px-4 py-3.5 rounded-xl border shadow-ambient animate-slide-up ${styles}`}
+              className={`pointer-events-auto flex items-start gap-3 px-4 py-3.5 rounded-[4px] border animate-slide-up ${styles}`}
             >
               <span
                 className="material-symbols-outlined text-[20px] shrink-0 mt-0.5"
@@ -203,7 +216,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {confirmState && (
         <div
           data-lenis-prevent
-          className="fixed inset-0 z-[100] bg-primary/40 backdrop-blur-[2px] flex items-center justify-center p-4 overscroll-contain animate-fade-in"
+          className="fixed inset-0 z-[100] bg-primary/45 flex items-center justify-center p-4 overscroll-contain animate-fade-in"
           onClick={() => {
             confirmState.resolve(false);
             setConfirmState(null);
@@ -215,7 +228,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             aria-labelledby="confirm-dialog-title"
             aria-describedby="confirm-dialog-desc"
             onClick={(e) => e.stopPropagation()}
-            className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 max-w-md w-full shadow-ambient animate-scale-in"
+            className="bg-surface-bright border border-outline-variant rounded-[6px] p-6 max-w-md w-full animate-scale-in"
           >
             <h2
               id="confirm-dialog-title"
@@ -237,7 +250,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   confirmState.resolve(false);
                   setConfirmState(null);
                 }}
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2.5 rounded-lg border border-outline-variant text-on-surface font-label-md hover:bg-surface-container-low transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-full border border-outline-variant text-on-surface font-label-md hover:bg-surface-container-low transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {confirmState.options.cancelText || "Cancel"}
               </button>
@@ -247,7 +260,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   confirmState.resolve(true);
                   setConfirmState(null);
                 }}
-                className={`min-h-[44px] sm:min-h-[38px] px-5 py-2.5 rounded-lg font-label-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                className={`min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-full font-label-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                   confirmState.options.variant === "danger"
                     ? "bg-error text-on-error"
                     : "bg-primary text-on-primary"
@@ -264,7 +277,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {promptState && (
         <div
           data-lenis-prevent
-          className="fixed inset-0 z-[100] bg-primary/40 backdrop-blur-[2px] flex items-center justify-center p-4 overscroll-contain animate-fade-in"
+          className="fixed inset-0 z-[100] bg-primary/45 flex items-center justify-center p-4 overscroll-contain animate-fade-in"
           onClick={() => {
             promptState.resolve(null);
             setPromptState(null);
@@ -281,7 +294,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               promptState.resolve(promptState.value);
               setPromptState(null);
             }}
-            className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 max-w-md w-full shadow-ambient animate-scale-in"
+            className="bg-surface-bright border border-outline-variant rounded-[6px] p-6 max-w-md w-full animate-scale-in"
           >
             <h2
               id="prompt-dialog-title"
@@ -315,7 +328,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   )
                 }
                 placeholder={promptState.options.placeholder || "Enter details…"}
-                className="w-full bg-surface border border-outline-variant rounded-lg p-3 font-body-md text-on-surface focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                className="w-full bg-background border border-outline-variant rounded-[4px] p-3 font-body-md text-on-surface focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
               />
             </div>
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5">
@@ -325,13 +338,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   promptState.resolve(null);
                   setPromptState(null);
                 }}
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2.5 rounded-lg border border-outline-variant text-on-surface font-label-md hover:bg-surface-container-low transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-full border border-outline-variant text-on-surface font-label-md hover:bg-surface-container-low transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {promptState.options.cancelText || "Cancel"}
               </button>
               <button
                 type="submit"
-                className={`min-h-[44px] sm:min-h-[38px] px-5 py-2.5 rounded-lg font-label-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                className={`min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-full font-label-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                   promptState.options.variant === "danger"
                     ? "bg-error text-on-error"
                     : "bg-primary text-on-primary"

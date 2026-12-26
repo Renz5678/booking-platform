@@ -12,6 +12,11 @@ class ContactMessageCreate(BaseModel):
     captcha_token: str = Field(..., max_length=4096)
     honeypot: Optional[str] = None
 
+    @field_validator("name", "message", mode="before")
+    @classmethod
+    def strip_fields(cls, v: str) -> str:
+        return v.strip() if isinstance(v, str) else v
+
     @field_validator("email")
     @classmethod
     def validate_email(cls, v: str) -> str:

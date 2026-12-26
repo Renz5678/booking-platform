@@ -6,10 +6,12 @@ on:
     - cron: "*/14 * * * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   ping-health:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
 
     steps:
       - name: Ping Render /health endpoint
@@ -23,6 +25,6 @@ jobs:
 
           HEALTH_URL="${RENDER_BACKEND_URL%/}/health"
           echo "Pinging $HEALTH_URL ..."
-          curl -fsS --retry 2 --retry-delay 5 --max-time 30 "$HEALTH_URL"
+          curl -fsSL --connect-timeout 15 --retry 2 --retry-delay 5 --max-time 60 "$HEALTH_URL"
           echo ""
           echo "Render backend is healthy."

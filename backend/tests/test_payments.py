@@ -90,7 +90,7 @@ async def test_manual_payment_proof_counselor_verify_and_reject(
         async_client, db, target_date
     )
 
-    # 1. Create booking (no PayMongo checkout; manual 1-hour verification window)
+    # 1. Create booking (manual 1-hour verification window)
     booking_req = {
         "counselor_id": profile.id,
         "scheduled_start": f"{day_str}T10:00:00+08:00",
@@ -131,7 +131,6 @@ async def test_manual_payment_proof_counselor_verify_and_reject(
             "app.services.payment_service.send_booking_confirmation",
             new_callable=AsyncMock,
         ),
-        patch("app.tasks.reminders.send_session_reminder_task.apply_async"),
     ):
         verify_resp = await async_client.post(
             f"/payments/{booking_id}/verify", cookies=c_cookies

@@ -20,14 +20,19 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     broker_connection_max_retries=2,
     broker_transport_options={
-        "socket_connect_timeout": 2,
-        "socket_timeout": 2,
-        "retry_on_timeout": False,
+        "socket_connect_timeout": 5,
+        "socket_timeout": 10,
+        "retry_on_timeout": True,
+        "health_check_interval": 30,
     },
     beat_schedule={
         "expire-stale-bookings-every-5-minutes": {
             "task": "app.tasks.reminders.expire_stale_bookings_task",
             "schedule": 300.0,  # 5 minutes in seconds
-        }
+        },
+        "send-due-session-reminders-every-5-minutes": {
+            "task": "app.tasks.reminders.send_due_session_reminders_task",
+            "schedule": 300.0,  # 5 minutes in seconds
+        },
     },
 )

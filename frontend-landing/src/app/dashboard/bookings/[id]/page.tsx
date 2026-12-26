@@ -8,11 +8,24 @@ import RescheduleModal from "@/components/dashboard/RescheduleModal";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { DetailPageSkeleton } from "@/components/ui/LoadingState";
 import { useToast } from "@/context/ToastContext";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, API_BASE_URL } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { isBookingPast } from "@/lib/bookingTime";
+import {
+  getSafeHttpUrl,
+  getSafeImageSrc,
+  isSafeDocumentUrl,
+  openSafeDocument,
+} from "@/lib/safeUrl";
 import type { Booking } from "@/types";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+const ALLOWED_PROOF_MIMES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+]);
 
 function formatManilaDateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -26,69 +39,54 @@ function formatManilaDateTime(iso: string): string {
   });
 }
 
-function downloadIcs(booking: Booking) {
-  const formatIcsDate = (iso: string) =>
-    new Date(iso).toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  const counselor =
-    booking.counselor_name ||
-    booking.counselor?.user?.full_name ||
-    "Alaga Counselor";
-  const content = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Alaga Counseling//Booking//EN",
-    "BEGIN:VEVENT",
-    `UID:${booking.id}@alaga`,
-    `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
-    `DTSTART:${formatIcsDate(booking.scheduled_start)}`,
-    `DTEND:${formatIcsDate(booking.scheduled_end)}`,
-    `SUMMARY:Alaga Counseling Session with ${counselor}`,
-    `DESCRIPTION:${booking.meeting_link ? `Join link: ${booking.meeting_link}` : "Private counseling session"}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].join("\r\n");
-
-  const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `alaga-session-${booking.id.slice(0, 8)}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 export default function ClientBookingDetailPage() {
   const params = useParams<{ id: string }>();
   const bookingId = params.id;
+  const { user } = useAuth();
   const { toast, confirm } = useToast();
 
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [showReschedule, setShowReschedule] = useState(false);
+  const [qrImgError, setQrImgError] = useState(false);
+  const [proofImgError, setProofImgError] = useState(false);
 
-  const loadBooking = useCallback(async () => {
-    try {
-      const data = await api.get<Booking>(`/bookings/${bookingId}`);
-      setBooking(data);
-    } catch {
-      toast.error("Unable to load booking details.");
-    } finally {
-      setLoading(false);
-    }
-  }, [bookingId, toast]);
+  const loadBooking = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
 
   useEffect(() => {
-    loadBooking();
-  }, [loadBooking]);
+    if (user?.role !== "client") return;
+    let active = true;
+    api
+      .get<Booking>(`/bookings/${bookingId}`)
+      .then((data) => {
+        if (active) setBooking(data);
+      })
+      .catch(() => {
+        if (active) toast.error("Unable to load booking details.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role, bookingId, reloadTick, toast]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     if (!file) {
+      setProofFile(null);
+      return;
+    }
+    if (!ALLOWED_PROOF_MIMES.has(file.type)) {
+      toast.error("Unsupported file type. Please upload a PDF, JPG, or PNG.");
+      e.target.value = "";
       setProofFile(null);
       return;
     }
@@ -161,7 +159,7 @@ export default function ClientBookingDetailPage() {
         <div className="space-y-6">
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-primary"
+            className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 text-sm font-medium text-secondary hover:underline"
           >
             <span
               aria-hidden="true"
@@ -175,7 +173,7 @@ export default function ClientBookingDetailPage() {
           {loading ? (
             <DetailPageSkeleton label="Loading booking details…" />
           ) : !booking ? (
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-8 text-center">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-8 text-center">
               <p className="text-sm text-text-secondary">
                 Booking not found or you do not have permission to view it.
               </p>
@@ -184,13 +182,10 @@ export default function ClientBookingDetailPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               {/* Main Booking Info */}
               <div className="space-y-6 lg:col-span-7">
-                <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 shadow-ambient">
+                <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                        Booking #{booking.id.slice(0, 8)}
-                      </p>
-                      <h1 className="mt-1 font-serif text-2xl font-medium text-text-primary">
+                      <h1 className="font-serif text-2xl font-medium text-text-primary">
                         Session with{" "}
                         {booking.counselor_name ||
                           booking.counselor?.user?.full_name ||
@@ -208,7 +203,7 @@ export default function ClientBookingDetailPage() {
                               : "bg-surface-muted text-text-secondary"
                       }`}
                     >
-                      {booking.status.replace("_", " ")}
+                      {booking.status.replaceAll("_", " ")}
                     </span>
                   </div>
 
@@ -245,39 +240,44 @@ export default function ClientBookingDetailPage() {
 
                   {(() => {
                     const past = isBookingPast(booking.scheduled_end);
+                    const safeMeetLink = getSafeHttpUrl(booking.meeting_link);
                     return (
                       <>
                         {booking.status === "confirmed" && !past && (
-                          <div className="mt-6 flex flex-wrap gap-3 border-t border-border-subtle pt-5">
-                            {booking.meeting_link && (
+                          <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border-subtle pt-5">
+                            {safeMeetLink ? (
                               <a
-                                href={booking.meeting_link}
+                                href={safeMeetLink}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+                                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 rounded-full bg-secondary px-5 py-2 text-xs font-semibold text-on-secondary transition-colors hover:opacity-90"
                               >
                                 <span
                                   aria-hidden="true"
                                   className="material-symbols-outlined text-[18px]"
                                 >
-                                  videocam
+                                  open_in_new
                                 </span>
-                                <span>Join Google Meet</span>
+                                <span>Open Google Meet</span>
                               </a>
+                            ) : (
+                              <span className="text-xs text-text-muted">
+                                Your counselor will share your session link before the appointment.
+                              </span>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => downloadIcs(booking)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
+                            <a
+                              href={`${API_BASE_URL}/bookings/${encodeURIComponent(booking.id)}/ics`}
+                              download={`booking_${booking.id}.ics`}
+                              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
                             >
                               <span
                                 aria-hidden="true"
                                 className="material-symbols-outlined text-[16px]"
                               >
-                                download
+                                event
                               </span>
-                              <span>Download .ics</span>
-                            </button>
+                              <span>Add to Calendar</span>
+                            </a>
                           </div>
                         )}
 
@@ -288,7 +288,7 @@ export default function ClientBookingDetailPage() {
                               <button
                                 type="button"
                                 onClick={() => setShowReschedule(true)}
-                                className="rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
+                                className="min-h-[44px] sm:min-h-[38px] rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
                               >
                                 Reschedule Session
                               </button>
@@ -296,7 +296,7 @@ export default function ClientBookingDetailPage() {
                                 type="button"
                                 disabled={cancelling}
                                 onClick={handleCancel}
-                                className="rounded-xl border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger transition-colors hover:bg-status-danger hover:text-white disabled:opacity-50"
+                                className="min-h-[44px] sm:min-h-[38px] rounded-full border border-status-danger/30 bg-status-danger-bg px-4 py-2 text-xs font-semibold text-status-danger transition-colors hover:bg-status-danger hover:text-white disabled:opacity-50"
                               >
                                 {cancelling ? "Cancelling…" : "Cancel Booking"}
                               </button>
@@ -323,7 +323,7 @@ export default function ClientBookingDetailPage() {
 
                 {/* Intake Summary */}
                 {booking.intake_form && (
-                  <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 shadow-ambient">
+                  <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6">
                     <h2 className="font-serif text-lg font-medium text-text-primary">
                       Your Intake Notes
                     </h2>
@@ -349,29 +349,49 @@ export default function ClientBookingDetailPage() {
                     </dl>
                   </div>
                 )}
+
+                <p className="text-xs text-text-muted tabular-nums">
+                  Reference ID: {booking.id.slice(0, 8).toUpperCase()}
+                </p>
               </div>
 
               {/* Payment Proof Column */}
-              <div className="lg:col-span-5">
-                <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 shadow-ambient">
+              <div
+                className={`lg:col-span-5 ${
+                  booking.status === "pending_payment"
+                    ? "order-first lg:order-none"
+                    : ""
+                }`}
+              >
+                <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6">
                   <h2 className="font-serif text-xl font-medium text-text-primary">
                     Payment &amp; Proof
                   </h2>
-                  <p className="mt-1 text-xs text-text-secondary">
-                    Send your session fee via GCash using your counselor&apos;s
-                    details below, then upload a screenshot or PDF of your
-                    receipt (max 5 MB).
-                  </p>
+                  {booking.status === "pending_payment" ? (
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Send your session fee via GCash using your counselor&apos;s
+                      details below, then upload a screenshot or PDF of your
+                      receipt (max 5 MB).
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-xs text-text-secondary">
+                      {booking.payment?.status === "paid" ||
+                      booking.status === "confirmed" ||
+                      booking.status === "completed"
+                        ? "Your payment has been verified for this session."
+                        : "Payment record for this booking."}
+                    </p>
+                  )}
 
                   {booking.status === "pending_payment" &&
                     !isBookingPast(booking.scheduled_end) && (
-                      <div className="mt-4 rounded-xl border border-border-subtle bg-background p-4 space-y-3">
+                      <div className="mt-5 border-t border-outline-variant pt-5 space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                          <span className="text-xs font-semibold text-text-primary">
                             Pay via GCash
                           </span>
                           {booking.payment?.amount != null && (
-                            <span className="text-xs font-semibold text-primary tabular-nums">
+                            <span className="text-xs font-semibold text-secondary tabular-nums">
                               &#8369;
                               {Number(booking.payment.amount).toLocaleString()}
                             </span>
@@ -382,7 +402,7 @@ export default function ClientBookingDetailPage() {
                         booking.counselor?.gcash_qr_url ? (
                           <>
                             {booking.counselor?.gcash_number && (
-                              <div className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2">
+                              <div className="flex items-center justify-between gap-2 rounded-[4px] border border-outline-variant bg-surface-bright px-3 py-2">
                                 <div>
                                   <p className="text-[11px] text-text-muted">
                                     GCash Number
@@ -403,7 +423,7 @@ export default function ClientBookingDetailPage() {
                                       toast.error("Unable to copy number.");
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-background px-2.5 py-1 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
+                                  className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-full border border-outline-variant bg-background px-3 py-1 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted"
                                 >
                                   <span
                                     aria-hidden="true"
@@ -416,13 +436,21 @@ export default function ClientBookingDetailPage() {
                               </div>
                             )}
 
-                            {booking.counselor?.gcash_qr_url && (
-                              <div className="rounded-lg border border-border-subtle bg-white p-3 text-center">
-                                <img
-                                  src={booking.counselor.gcash_qr_url}
-                                  alt="Counselor GCash QR code"
-                                  className="mx-auto max-h-56 w-auto rounded object-contain"
-                                />
+                            {getSafeImageSrc(booking.counselor?.gcash_qr_url) && (
+                              <div className="rounded-[4px] border border-outline-variant bg-white p-3 text-center">
+                                {qrImgError ? (
+                                  <p className="py-6 text-xs text-text-muted">
+                                    QR preview unavailable. Use the GCash number
+                                    above to pay.
+                                  </p>
+                                ) : (
+                                  <img
+                                    src={getSafeImageSrc(booking.counselor?.gcash_qr_url)!}
+                                    alt="Counselor GCash QR code"
+                                    onError={() => setQrImgError(true)}
+                                    className="mx-auto max-h-56 w-auto rounded object-contain"
+                                  />
+                                )}
                                 <p className="mt-2 text-[11px] text-text-muted">
                                   Scan with your GCash app to pay
                                 </p>
@@ -445,21 +473,44 @@ export default function ClientBookingDetailPage() {
                       </div>
                     )}
 
-                  {booking.payment?.proof_url && (
-                    <div className="mt-4 rounded-xl border border-status-success/30 bg-status-success-bg p-4 text-xs text-status-success">
-                      <p className="font-semibold">
-                        Payment proof has been submitted.
-                      </p>
-                      <a
-                        href={booking.payment.proof_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 inline-block font-medium underline"
-                      >
-                        View uploaded receipt
-                      </a>
-                    </div>
-                  )}
+                  {booking.payment?.proof_url &&
+                    isSafeDocumentUrl(booking.payment.proof_url) && (
+                      <div className="mt-4 rounded-[4px] border border-status-success/30 bg-status-success-bg p-4 text-xs text-status-success">
+                        <p className="font-semibold">
+                          Payment proof has been submitted.
+                        </p>
+                        {booking.payment.proof_url.startsWith("data:image/") ||
+                        /\.(png|jpe?g|webp)$/i.test(booking.payment.proof_url) ? (
+                          proofImgError ? (
+                            <p className="mt-2 text-xs text-text-secondary">
+                              Receipt preview unavailable.
+                            </p>
+                          ) : (
+                            <img
+                              src={getSafeImageSrc(booking.payment.proof_url) || undefined}
+                              alt="Uploaded payment receipt"
+                              onError={() => setProofImgError(true)}
+                              className="mt-2 max-h-40 w-auto rounded-[4px] border border-outline-variant bg-white object-contain"
+                            />
+                          )
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openSafeDocument(booking.payment?.proof_url)
+                          }
+                          className="mt-2 inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 font-semibold text-secondary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="material-symbols-outlined text-[16px]"
+                          >
+                            receipt_long
+                          </span>
+                          <span>View uploaded receipt</span>
+                        </button>
+                      </div>
+                    )}
 
                   {booking.status === "pending_payment" &&
                     (isBookingPast(booking.scheduled_end) ? (
@@ -479,7 +530,7 @@ export default function ClientBookingDetailPage() {
                         <input
                           id="payment-proof-input"
                           type="file"
-                          accept="image/*,.pdf"
+                          accept="image/jpeg,image/png,.pdf"
                           onChange={handleFileChange}
                           className="mt-2 block w-full rounded-xl border border-border-subtle bg-background p-2.5 text-xs text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-primary-light file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20"
                         />
@@ -494,7 +545,7 @@ export default function ClientBookingDetailPage() {
                       <button
                         type="submit"
                         disabled={uploading || !proofFile}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                       >
                         {uploading ? (
                           <>

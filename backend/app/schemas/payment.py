@@ -11,11 +11,6 @@ class PaymentBase(BaseModel):
     payment_method: PaymentMethod | None = None
 
 
-class PaymentCreate(PaymentBase):
-    booking_id: str
-    provider: str = "manual"
-
-
 class PaymentResponse(PaymentBase):
     id: str
     booking_id: str

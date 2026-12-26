@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, String
+from sqlalchemy import Column, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -14,7 +14,7 @@ class IntakeForm(Base):
     booking_id = Column(String, ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False, unique=True)
 
     concern_category = Column(String, nullable=False)
-    notes = Column(String, nullable=True)
+    notes = Column(Text, nullable=True)
 
     submitted_at = Column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)

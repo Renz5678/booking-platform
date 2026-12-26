@@ -59,6 +59,13 @@ export function Engine({ setup }: { setup?: () => void }) {
       await leave();
       cleanup();
       router.push(href, { scroll: false });
+      window.setTimeout(() => {
+        if (mode.current === 'push') {
+          mode.current = 'idle';
+          pendingHash.current = '';
+          enter({ transition: true, scrollTop: false });
+        }
+      }, 3000);
     };
     const onPop = () => {
       mode.current = 'pop';

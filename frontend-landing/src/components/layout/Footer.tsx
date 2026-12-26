@@ -52,60 +52,60 @@ export default function Footer() {
             </div>
           </div>
 
-          <div className="md:col-span-3 md:col-start-7 flex flex-col gap-3">
+          <div className="md:col-span-3 md:col-start-7 flex flex-col gap-1 sm:gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant mb-1">
               Explore
             </h2>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/counselors"
             >
               Browse Counselors
             </Link>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/#how-it-works"
             >
               How Booking Works
             </Link>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/faq"
             >
               Frequently Asked Questions
             </Link>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/contact"
             >
               Contact Care Desk
             </Link>
           </div>
 
-          <div className="md:col-span-3 flex flex-col gap-3">
+          <div className="md:col-span-3 flex flex-col gap-1 sm:gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant mb-1">
               Trust &amp; Privacy
             </h2>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/privacy-policy"
             >
               Privacy Policy ({site.privacyLaw})
             </Link>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
-              href="/privacy-policy"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
+              href="/terms"
             >
               Terms of Service
             </Link>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/signup"
             >
               Create Client Account
             </Link>
             <Link
-              className="w-fit text-body-md text-primary hover:text-secondary transition-colors"
+              className="inline-flex min-h-[44px] sm:min-h-[28px] w-fit items-center text-body-md text-primary hover:text-secondary transition-colors"
               href="/login"
             >
               Sign In
@@ -118,9 +118,7 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} {site.name} Counseling. Protected
             under the Philippine Data Privacy Act ({site.privacyLaw}).
           </p>
-          <p className="tabular-nums">
-            Set in Zodiak &amp; Host Grotesk &bull; Manila Time (UTC+8)
-          </p>
+          <p className="tabular-nums">Manila Time (UTC+8)</p>
         </div>
       </div>
     </footer>

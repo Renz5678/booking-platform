@@ -1,8 +1,11 @@
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.config import settings
+from app.db.url import normalize_database_url
 
-_is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+
+_db_url, _connect_args = normalize_database_url(settings.DATABASE_URL)
+_is_sqlite = _db_url.startswith("sqlite")
 
 _engine_kwargs: dict = {"echo": False}
 if not _is_sqlite:
@@ -15,11 +18,10 @@ if not _is_sqlite:
         pool_recycle=300,
         pool_pre_ping=True,
     )
-    if ":6543" in settings.DATABASE_URL:
-        # Disable asyncpg prepared statement cache for PgBouncer transaction mode.
-        _engine_kwargs["connect_args"] = {"statement_cache_size": 0}
+    if _connect_args:
+        _engine_kwargs["connect_args"] = _connect_args
 
-engine = create_async_engine(settings.DATABASE_URL, **_engine_kwargs)
+engine = create_async_engine(_db_url, **_engine_kwargs)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,

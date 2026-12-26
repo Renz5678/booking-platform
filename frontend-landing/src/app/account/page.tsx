@@ -1,19 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { api, ApiError } from "@/lib/api";
-import { useAuth, type User } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { validatePasswordStrength } from "@/lib/validation";
+import { PASSWORD_RULES_TEXT, validatePasswordStrength } from "@/lib/validation";
 
 export default function AccountSettingsPage() {
-  const { user, checkAuth } = useAuth();
+  const { user, isLoading, checkAuth } = useAuth();
   const { toast } = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
+  const [fullNameOverride, setFullNameOverride] = useState<string | null>(null);
   const [nameLoading, setNameLoading] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -21,23 +19,14 @@ export default function AccountSettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState("");
 
-  useEffect(() => {
-    const fetchMe = async () => {
-      try {
-        const data = await api.get<User>("/auth/me");
-        setEmail(data.email || "");
-        setFullName(data.full_name || "");
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchMe();
-  }, []);
+  const email = user?.email || "";
+  const fullName = fullNameOverride ?? user?.full_name ?? "";
+  const setFullName = (value: string) => setFullNameOverride(value);
+  const loading = isLoading;
 
   const handleUpdateName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,8 +90,8 @@ export default function AccountSettingsPage() {
       <DashboardLayout role={activeRole} allowedRoles={["client", "counselor", "admin"]}>
         <div className="max-w-2xl mx-auto w-full space-y-6 animate-pulse">
           <div className="h-10 bg-surface-container w-1/2 rounded-lg" />
-          <div className="h-48 bg-surface-container rounded-2xl" />
-          <div className="h-72 bg-surface-container rounded-2xl" />
+          <div className="h-48 bg-surface-container rounded-[4px]" />
+          <div className="h-72 bg-surface-container rounded-[4px]" />
         </div>
       </DashboardLayout>
     );
@@ -119,7 +108,7 @@ export default function AccountSettingsPage() {
         </div>
 
         {/* Profile Information */}
-        <section className="bg-surface-container-lowest p-6 md:p-8 rounded-2xl shadow-ambient border border-outline-variant/80">
+        <section className="bg-surface-bright p-6 md:p-8 rounded-[4px] border border-outline-variant">
           <h2 className="font-headline-md text-primary mb-6">Profile Information</h2>
           <form onSubmit={handleUpdateName} className="space-y-4">
             <div>
@@ -162,7 +151,7 @@ export default function AccountSettingsPage() {
               <button
                 type="submit"
                 disabled={nameLoading}
-                className="min-h-[44px] bg-secondary text-on-secondary px-6 py-2.5 rounded-lg font-label-md hover:opacity-95 hover:-translate-y-0.5 active:scale-[0.99] transition-[opacity,transform] disabled:opacity-50 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-h-[44px] bg-primary text-on-primary px-6 py-2.5 rounded-full font-label-md hover:bg-primary-hover transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {nameLoading ? "Saving…" : "Save Changes"}
               </button>
@@ -171,7 +160,7 @@ export default function AccountSettingsPage() {
         </section>
 
         {/* Password */}
-        <section className="bg-surface-container-lowest p-6 md:p-8 rounded-2xl shadow-ambient border border-outline-variant/80">
+        <section className="bg-surface-bright p-6 md:p-8 rounded-[4px] border border-outline-variant">
           <h2 className="font-headline-md text-primary mb-6">Change Password</h2>
           {passwordError && (
             <div
@@ -243,7 +232,7 @@ export default function AccountSettingsPage() {
                 </button>
               </div>
               <p className="font-body-sm text-on-surface-variant mt-1">
-                Use at least 8 characters.
+                {PASSWORD_RULES_TEXT}
               </p>
             </div>
             <div>
@@ -253,22 +242,34 @@ export default function AccountSettingsPage() {
               >
                 Confirm New Password
               </label>
-              <input
-                id="confirm-password"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                className="w-full bg-surface border border-outline-variant rounded-lg px-3.5 py-2.5 font-body-md text-on-surface focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-              />
+              <div className="relative">
+                <input
+                  id="confirm-password"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  className="w-full bg-surface border border-outline-variant rounded-[4px] pl-3.5 pr-11 py-2.5 font-body-md text-on-surface focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center text-on-surface-variant hover:text-primary rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                    {showConfirmPassword ? "visibility_off" : "visibility"}
+                  </span>
+                </button>
+              </div>
             </div>
             <div className="pt-2 flex justify-end">
               <button
                 type="submit"
                 disabled={passwordLoading}
-                className="min-h-[44px] bg-primary text-on-primary px-6 py-2.5 rounded-lg font-label-md hover:opacity-95 hover:-translate-y-0.5 active:scale-[0.99] transition-[opacity,transform] disabled:opacity-50 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-h-[44px] border border-primary bg-surface-bright text-primary px-6 py-2.5 rounded-full font-label-md hover:bg-surface-container-low transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {passwordLoading ? "Updating…" : "Update Password"}
               </button>

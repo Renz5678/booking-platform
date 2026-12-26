@@ -15,6 +15,8 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
   const pathname = usePathname();
   const { user, isLoading } = useAuth();
 
+  const rolesKey = allowedRoles ? allowedRoles.join(",") : "";
+
   useEffect(() => {
     if (isLoading) return;
 
@@ -23,12 +25,13 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
       return;
     }
 
-    if (allowedRoles && !allowedRoles.includes(user.role)) {
+    const roles = rolesKey ? rolesKey.split(",") : null;
+    if (roles && !roles.includes(user.role)) {
       if (user.role === "client") router.push("/dashboard");
       else if (user.role === "counselor") router.push("/counselor/dashboard");
       else if (user.role === "admin") router.push("/admin/dashboard");
     }
-  }, [user, isLoading, router, pathname, allowedRoles]);
+  }, [user, isLoading, router, pathname, rolesKey]);
 
   if (isLoading || !user || (allowedRoles && !allowedRoles.includes(user.role))) {
     const statusLabel = isLoading
@@ -54,9 +57,9 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
           <div className="h-9 w-56 rounded-lg bg-surface-muted" />
           <div className="h-4 w-80 max-w-full rounded bg-surface-muted/80" />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-4">
-            <div className="h-52 rounded-2xl border border-border-subtle bg-surface-elevated" />
-            <div className="h-52 rounded-2xl border border-border-subtle bg-surface-elevated hidden md:block" />
-            <div className="h-52 rounded-2xl border border-border-subtle bg-surface-elevated hidden lg:block" />
+            <div className="h-52 rounded-[4px] border border-outline-variant bg-surface-bright" />
+            <div className="h-52 rounded-[4px] border border-outline-variant bg-surface-bright hidden md:block" />
+            <div className="h-52 rounded-[4px] border border-outline-variant bg-surface-bright hidden lg:block" />
           </div>
         </div>
       </div>

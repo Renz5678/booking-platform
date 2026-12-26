@@ -1,7 +1,8 @@
 import logging
 from datetime import datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -50,6 +51,12 @@ router = APIRouter(prefix="/bookings", tags=["bookings"])
 def _resolve_counselor_refresh_token(counselor: CounselorProfile | None) -> str | None:
     if counselor and counselor.google_calendar_connected and counselor.google_refresh_token:
         return decrypt_token(counselor.google_refresh_token)
+    return None
+
+
+def _resolve_client_refresh_token(client: User | None) -> str | None:
+    if client and client.google_calendar_connected and client.google_refresh_token:
+        return decrypt_token(client.google_refresh_token)
     return None
 
 
@@ -110,8 +117,7 @@ async def create_booking(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Creates a new booking, creates the intake form, initiates payment session,
-    and starts a 15-minute slot hold.
+    Creates a new booking and intake form with a 60-minute manual payment window.
     """
     if booking_data.honeypot:
         raise HTTPException(status_code=400, detail="Bot detected")
@@ -123,7 +129,25 @@ async def create_booking(
     if current_user.role.value != "client":
         raise HTTPException(status_code=403, detail="Only clients can book sessions")
 
-    # 2. Slot-squatting guard — one pending_payment booking per client at a time
+    scheduled_start = to_manila(booking_data.scheduled_start)
+    scheduled_end = to_manila(booking_data.scheduled_end)
+    now_manila = datetime.now(MANILA_TZ)
+
+    _validate_schedule_window(scheduled_start, scheduled_end, now_manila)
+
+    # Check Google Calendar BEFORE acquiring any FOR UPDATE locks so HTTP calls never hold pool slots.
+    from app.services.booking_service import is_counselor_google_calendar_busy
+
+    if await is_counselor_google_calendar_busy(
+        db, booking_data.counselor_id, scheduled_start, scheduled_end
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="The counselor is not available during this time slot.",
+        )
+
+    # 2. Slot-squatting guard — serialize per client and allow one pending_payment booking at a time
+    await db.execute(select(User).where(User.id == current_user.id).with_for_update())
     existing_pending = await db.execute(
         select(Booking).where(
             Booking.client_id == current_user.id,
@@ -137,18 +161,13 @@ async def create_booking(
             "Please complete payment or wait for it to expire before booking again.",
         )
 
-    scheduled_start = to_manila(booking_data.scheduled_start)
-    scheduled_end = to_manila(booking_data.scheduled_end)
-    now_manila = datetime.now(MANILA_TZ)
-
-    _validate_schedule_window(scheduled_start, scheduled_end, now_manila)
-
     # 3. Check counselor availability
     is_available = await check_counselor_availability(
         db,
         booking_data.counselor_id,
         scheduled_start,
         scheduled_end,
+        check_google_calendar=False,
     )
     if not is_available:
         raise HTTPException(
@@ -176,10 +195,12 @@ async def create_booking(
     db.add(intake_form)
 
     # 6. Create manual Payment record (1-hour verification window)
-    duration_hours = (
-        new_booking.scheduled_end - new_booking.scheduled_start
-    ).total_seconds() / 3600.0
-    amount = settings.SESSION_HOURLY_RATE * duration_hours
+    duration_seconds = Decimal(
+        str(int((new_booking.scheduled_end - new_booking.scheduled_start).total_seconds()))
+    )
+    amount = (
+        Decimal(str(settings.SESSION_HOURLY_RATE)) * duration_seconds / Decimal("3600")
+    ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     payment = Payment(
         booking_id=new_booking.id,
         amount=amount,
@@ -194,7 +215,7 @@ async def create_booking(
     return {
         "msg": "Booking created. Please complete payment within 1 hour for counselor verification.",
         "booking_id": new_booking.id,
-        "amount": amount,
+        "amount": float(amount),
         "payment_window_minutes": 60,
     }
 
@@ -203,6 +224,8 @@ async def create_booking(
 async def get_my_bookings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
     """Returns bookings for the currently authenticated client."""
     result = await db.execute(
@@ -214,6 +237,8 @@ async def get_my_bookings(
         )
         .where(Booking.client_id == current_user.id)
         .order_by(Booking.scheduled_start.asc())
+        .limit(limit)
+        .offset(offset)
     )
     return result.scalars().all()
 
@@ -222,6 +247,8 @@ async def get_my_bookings(
 async def get_counselor_bookings(
     current_user: User = Depends(require_role(["counselor"])),
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
     """
     Returns bookings and their associated intake forms for the currently
@@ -244,6 +271,9 @@ async def get_counselor_bookings(
             selectinload(Booking.counselor).selectinload(CounselorProfile.user),
         )
         .where(Booking.counselor_id == counselor.id)
+        .order_by(Booking.scheduled_start.desc())
+        .limit(limit)
+        .offset(offset)
     )
     return result.scalars().all()
 
@@ -333,9 +363,14 @@ async def download_booking_ics(
         end=booking.scheduled_end,
         location=location,
         description=description,
+        booking_id=booking.id,
     )
     
-    return Response(content=ics_content, media_type="text/calendar", headers={"Content-Disposition": f'attachment; filename="booking_{booking_id}.ics"'})
+    return Response(
+        content=ics_content,
+        media_type="text/calendar",
+        headers={"Content-Disposition": f'attachment; filename="booking_{booking.id}.ics"'},
+    )
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingCancelResponse)
@@ -358,6 +393,7 @@ async def cancel_booking(
             selectinload(Booking.counselor),
         )
         .where(Booking.id == booking_id)
+        .with_for_update()
     )
     booking = result.scalar_one_or_none()
 
@@ -376,14 +412,20 @@ async def cancel_booking(
     # Server-side 24-hour cutoff check — never trust the client timestamp
     now = datetime.now(MANILA_TZ)
     scheduled_start = to_manila(booking.scheduled_start)
+    was_confirmed = booking.status == BookingStatus.confirmed
+
+    if was_confirmed and scheduled_start <= now:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot cancel a confirmed session that has already started or ended.",
+        )
 
     hours_until_session = (scheduled_start - now).total_seconds() / 3600
-    was_confirmed = booking.status == BookingStatus.confirmed
     refund_issued = False
 
     if hours_until_session >= 24 and was_confirmed:
         # Attempt refund — only confirmed (paid) bookings can be refunded
-        refund_issued = await refund_payment(booking_id, db)
+        refund_issued = await refund_payment(booking_id, db, commit=False)
         if not refund_issued:
             logger.warning(
                 "Cancellation for booking %s proceeding without refund due to refund failure.",
@@ -399,6 +441,14 @@ async def cancel_booking(
             await delete_calendar_event(refresh_token, booking.google_calendar_event_id)
         except Exception as e:
             logger.error("Failed to delete Google Calendar event for booking %s: %s", booking_id, e)
+
+    if booking.client_google_calendar_event_id:
+        try:
+            client_refresh = _resolve_client_refresh_token(booking.client)
+            if client_refresh:
+                await delete_calendar_event(client_refresh, booking.client_google_calendar_event_id)
+        except Exception as e:
+            logger.error("Failed to delete client Google Calendar event for booking %s: %s", booking_id, e)
 
     # Send cancellation email
     client = booking.client
@@ -445,6 +495,7 @@ async def counselor_cancel_booking(
         select(Booking)
         .options(selectinload(Booking.client))
         .where(Booking.id == booking_id)
+        .with_for_update()
     )
     booking = result.scalar_one_or_none()
 
@@ -463,9 +514,15 @@ async def counselor_cancel_booking(
         )
 
     # Full refund always applies for counselor-initiated cancellations
+    was_confirmed = booking.status == BookingStatus.confirmed
+    if was_confirmed and to_manila(booking.scheduled_start) <= datetime.now(MANILA_TZ):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot cancel a confirmed session that has already started or ended.",
+        )
     refund_issued = False
-    if booking.status == BookingStatus.confirmed:
-        refund_issued = await refund_payment(booking_id, db)
+    if was_confirmed:
+        refund_issued = await refund_payment(booking_id, db, commit=False)
         if not refund_issued:
             logger.warning(
                 "Counselor cancellation for booking %s proceeding without refund due to refund failure.",
@@ -482,11 +539,24 @@ async def counselor_cancel_booking(
         except Exception as e:
             logger.error("Failed to delete Google Calendar event for booking %s: %s", booking_id, e)
 
+    if booking.client_google_calendar_event_id:
+        try:
+            client_refresh = _resolve_client_refresh_token(booking.client)
+            if client_refresh:
+                await delete_calendar_event(client_refresh, booking.client_google_calendar_event_id)
+        except Exception as e:
+            logger.error("Failed to delete client Google Calendar event for booking %s: %s", booking_id, e)
+
     # Notify the client immediately
     client = booking.client
     if client:
         try:
-            await send_counselor_cancellation_notification(client.email, booking_id)
+            await send_counselor_cancellation_notification(
+                client.email,
+                booking_id,
+                was_paid=was_confirmed,
+                refund_issued=refund_issued,
+            )
         except Exception as e:
             logger.error(
                 "Failed to send counselor cancellation notification for booking %s: %s",
@@ -538,6 +608,7 @@ async def update_booking_status(
             selectinload(Booking.payment),
         )
         .where(Booking.id == booking_id)
+        .with_for_update()
     )
     booking = result.scalar_one_or_none()
 
@@ -589,7 +660,31 @@ async def reschedule_booking(
     Reschedules an existing booking. Only allowed for the client who made it.
     Must retain the same duration.
     """
-    # 1. Fetch existing booking
+    # 1. Pre-check Google Calendar BEFORE locking Booking so external HTTP calls never hold pool slots.
+    from app.services.booking_service import is_counselor_google_calendar_busy
+
+    pre_booking_res = await db.execute(
+        select(Booking.counselor_id, Booking.client_id).where(Booking.id == booking_id)
+    )
+    pre_row = pre_booking_res.first()
+    if not pre_row:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if pre_row.client_id != current_user.id:
+        raise HTTPException(
+            status_code=403, detail="Not authorized to reschedule this booking"
+        )
+
+    new_start = to_manila(reschedule_data.new_scheduled_start)
+    new_end = to_manila(reschedule_data.new_scheduled_end)
+    now_manila = datetime.now(MANILA_TZ)
+
+    if await is_counselor_google_calendar_busy(db, pre_row.counselor_id, new_start, new_end):
+        raise HTTPException(
+            status_code=400,
+            detail="Counselor is not available for the requested new time block.",
+        )
+
+    # 2. Fetch and lock existing booking
     result = await db.execute(
         select(Booking)
         .options(
@@ -598,6 +693,8 @@ async def reschedule_booking(
             selectinload(Booking.payment),
         )
         .where(Booking.id == booking_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     booking = result.scalar_one_or_none()
 
@@ -615,14 +712,16 @@ async def reschedule_booking(
             detail="Cannot reschedule a completed or cancelled booking.",
         )
 
-    new_start = to_manila(reschedule_data.new_scheduled_start)
-    new_end = to_manila(reschedule_data.new_scheduled_end)
-    now_manila = datetime.now(MANILA_TZ)
-
-    if to_manila(booking.scheduled_start) <= now_manila:
+    old_start = to_manila(booking.scheduled_start)
+    if old_start <= now_manila:
         raise HTTPException(
             status_code=400,
             detail="Cannot reschedule a session that has already started or passed.",
+        )
+    if booking.status == BookingStatus.confirmed and old_start - now_manila < timedelta(hours=24):
+        raise HTTPException(
+            status_code=400,
+            detail="Confirmed bookings cannot be rescheduled within 24 hours of the session.",
         )
     _validate_schedule_window(new_start, new_end, now_manila)
 
@@ -643,6 +742,7 @@ async def reschedule_booking(
         new_start,
         new_end,
         exclude_booking_id=booking.id,
+        check_google_calendar=False,
     )
     if not is_available:
         raise HTTPException(
@@ -650,9 +750,11 @@ async def reschedule_booking(
             detail="Counselor is not available for the requested new time block.",
         )
 
-    # 4. Update the booking
+    # 4. Update the booking and reset reminder markers for the new time
     booking.scheduled_start = new_start
     booking.scheduled_end = new_end
+    booking.reminder_24h_sent_at = None
+    booking.reminder_1h_sent_at = None
 
     await db.commit()
 
@@ -664,5 +766,15 @@ async def reschedule_booking(
             )
         except Exception as e:
             logger.error("Failed to update Google Calendar event for booking %s: %s", booking_id, e)
+
+    if booking.client_google_calendar_event_id:
+        try:
+            client_refresh = _resolve_client_refresh_token(booking.client)
+            if client_refresh:
+                await update_calendar_event(
+                    client_refresh, booking.client_google_calendar_event_id, new_start, new_end
+                )
+        except Exception as e:
+            logger.error("Failed to update client Google Calendar event for booking %s: %s", booking_id, e)
 
     return booking

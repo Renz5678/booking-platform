@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { api } from "@/lib/api";
 import type { Booking } from "@/types";
@@ -28,12 +29,14 @@ function formatManilaDateTime(iso: string): string {
 }
 
 export default function CounselorBookingsPage() {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<FilterTab>("all");
 
   useEffect(() => {
+    if (user?.role !== "counselor") return;
     let active = true;
     const loadBookings = async () => {
       try {
@@ -51,7 +54,7 @@ export default function CounselorBookingsPage() {
     return () => {
       active = false;
     };
-  }, [toast]);
+  }, [user?.role, toast]);
 
   const filtered = useMemo(() => {
     return bookings
@@ -70,12 +73,28 @@ export default function CounselorBookingsPage() {
       );
   }, [bookings, tab]);
 
+  const tabCounts = useMemo(() => {
+    return {
+      all: bookings.length,
+      needs_verification: bookings.filter((b) => b.status === "pending_payment")
+        .length,
+      upcoming: bookings.filter((b) => b.status === "confirmed").length,
+      completed: bookings.filter(
+        (b) => b.status === "completed" || b.status === "no_show"
+      ).length,
+      cancelled: bookings.filter((b) => b.status === "cancelled").length,
+    };
+  }, [bookings]);
+
   const tabs: Array<{ key: FilterTab; label: string }> = [
-    { key: "all", label: "All" },
-    { key: "needs_verification", label: "Needs Verification" },
-    { key: "upcoming", label: "Upcoming" },
-    { key: "completed", label: "Completed" },
-    { key: "cancelled", label: "Cancelled" },
+    { key: "all", label: `All (${tabCounts.all})` },
+    {
+      key: "needs_verification",
+      label: `Pending Verifications (${tabCounts.needs_verification})`,
+    },
+    { key: "upcoming", label: `Upcoming (${tabCounts.upcoming})` },
+    { key: "completed", label: `Completed / No Show (${tabCounts.completed})` },
+    { key: "cancelled", label: `Cancelled (${tabCounts.cancelled})` },
   ];
 
   return (
@@ -93,7 +112,7 @@ export default function CounselorBookingsPage() {
           </div>
 
           <div
-            role="tablist"
+            role="group"
             aria-label="Filter bookings by status"
             className="flex flex-wrap gap-2"
           >
@@ -102,14 +121,13 @@ export default function CounselorBookingsPage() {
               return (
                 <button
                   key={t.key}
-                  role="tab"
                   type="button"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => setTab(t.key)}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  className={`min-h-[44px] sm:min-h-[36px] rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary ${
                     active
-                      ? "bg-primary text-white shadow-sm"
-                      : "border border-border-subtle bg-surface-elevated text-text-secondary hover:bg-surface-muted hover:text-text-primary"
+                      ? "bg-primary text-on-primary"
+                      : "border border-outline-variant bg-surface-bright text-text-secondary hover:bg-surface-muted hover:text-text-primary"
                   }`}
                 >
                   {t.label}
@@ -123,12 +141,12 @@ export default function CounselorBookingsPage() {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-24 animate-pulse rounded-2xl border border-border-subtle bg-surface-elevated"
+                  className="h-24 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright"
                 />
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-10 text-center shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-10 text-center">
               <p className="text-sm text-text-secondary">
                 No bookings match this filter.
               </p>
@@ -141,7 +159,7 @@ export default function CounselorBookingsPage() {
                 return (
                   <div
                     key={b.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-4 rounded-[4px] border border-outline-variant bg-surface-bright p-5 sm:flex-row sm:items-center"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -159,27 +177,32 @@ export default function CounselorBookingsPage() {
                                   : "bg-surface-muted text-text-secondary"
                           }`}
                         >
-                          {b.status.replace("_", " ")}
+                          {b.status === "no_show"
+                            ? "No Show"
+                            : b.status.replaceAll("_", " ")}
                         </span>
                         {b.payment?.proof_url &&
                           b.status === "pending_payment" && (
-                            <span className="rounded-full bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            <span className="rounded-full bg-secondary-container px-2.5 py-0.5 text-xs font-semibold text-secondary">
                               Proof Uploaded
                             </span>
                           )}
                       </div>
-                      <p className="text-xs text-text-secondary tabular-nums">
-                        {formatManilaDateTime(b.scheduled_start)} PHT
-                        {b.payment?.amount != null &&
-                          ` • ₱${Number(b.payment.amount).toLocaleString()}`}
+                      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary tabular-nums">
+                        <span>{formatManilaDateTime(b.scheduled_start)} PHT</span>
+                        {b.payment?.amount != null && (
+                          <span className="font-medium text-text-primary">
+                            &#8369;{Number(b.payment.amount).toLocaleString()}
+                          </span>
+                        )}
                       </p>
                     </div>
 
                     <Link
                       href={`/counselor/bookings/${b.id}`}
-                      className="inline-flex shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-background px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="inline-flex min-h-[44px] sm:min-h-[36px] shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
                     >
-                      Open Details
+                      View details
                     </Link>
                   </div>
                 );

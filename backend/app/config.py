@@ -14,10 +14,10 @@ class Settings(BaseSettings):
     SESSION_HOURLY_RATE: float = 1500.0
     REDIS_URL: str = "redis://localhost:6379/0"
     RECAPTCHA_SECRET_KEY: str = ""
-    RECAPTCHA_SITE_KEY: str = ""
     ADMIN_EMAIL: str = ""
     SENTRY_DSN: str | None = None
-    SENTRY_ENVIRONMENT: str = "development"
+    SENTRY_ENVIRONMENT: str | None = None
+    TRUSTED_PROXY_HOPS: int = 1
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

@@ -43,7 +43,6 @@ export interface PaymentInfo {
   proof_url?: string | null;
   status: "pending" | "paid" | "failed" | "refunded";
   payment_method?: "gcash" | "maya" | "card" | null;
-  refund_status?: string | null;
   created_at: string;
   paid_at?: string | null;
 }

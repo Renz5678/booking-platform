@@ -172,20 +172,28 @@ async def get_available_slots(
         possible_slots = []
         occupied_slots = []
 
-        # Filter blocks for this day
+        # Filter and merge overlapping/adjacent blocks for this day
         day_blocks = [
             b
             for b in avail_blocks
             if (b.is_recurring and b.day_of_week == day_of_week)
             or (not b.is_recurring and b.specific_date == current_date)
         ]
+        merged_blocks: list[tuple[datetime, datetime]] = []
+        for block in sorted(day_blocks, key=lambda b: (b.start_time, b.end_time)):
+            b_start = datetime.combine(current_date, block.start_time, tzinfo=MANILA_TZ)
+            b_end = datetime.combine(current_date, block.end_time, tzinfo=MANILA_TZ)
+            if merged_blocks and b_start <= merged_blocks[-1][1]:
+                merged_blocks[-1] = (merged_blocks[-1][0], max(merged_blocks[-1][1], b_end))
+            else:
+                merged_blocks.append((b_start, b_end))
 
-        for block in day_blocks:
-            block_start = datetime.combine(current_date, block.start_time, tzinfo=MANILA_TZ)
-            block_end = datetime.combine(current_date, block.end_time, tzinfo=MANILA_TZ)
-
+        for block_start, block_end in merged_blocks:
             current_time = block_start
             while current_time + duration_delta <= block_end:
+                if current_time <= now_manila:
+                    current_time += interval_delta
+                    continue
                 slot_end = current_time + duration_delta
 
                 overlap = False
@@ -196,7 +204,7 @@ async def get_available_slots(
 
                 if overlap:
                     occupied_slots.append(current_time)
-                elif current_time > now_manila:
+                else:
                     possible_slots.append(current_time)
 
                 current_time += interval_delta

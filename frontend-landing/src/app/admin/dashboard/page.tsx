@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
 import type { Booking, CounselorProfile } from "@/types";
@@ -17,6 +18,7 @@ interface AnalyticsSummary {
 }
 
 export default function AdminDashboardPage() {
+  const { user } = useAuth();
   const { toast, confirm } = useToast();
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [pendingCounselors, setPendingCounselors] = useState<
@@ -24,30 +26,39 @@ export default function AdminDashboardPage() {
   >([]);
   const [recentBookings, setRecentBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
   const [approvingId, setApprovingId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    try {
-      const [stats, pending, bookings] = await Promise.all([
-        api.get<AnalyticsSummary>("/admin/analytics"),
-        api.get<CounselorProfile[]>("/admin/counselors/pending"),
-        api.get<Booking[]>("/admin/bookings"),
-      ]);
-      setAnalytics(stats);
-      setPendingCounselors(Array.isArray(pending) ? pending : []);
-      setRecentBookings(
-        Array.isArray(bookings) ? bookings.slice(0, 6) : []
-      );
-    } catch {
-      toast.error("Unable to load admin overview.");
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  const loadData = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (user?.role !== "admin") return;
+    let active = true;
+    Promise.all([
+      api.get<AnalyticsSummary>("/admin/analytics"),
+      api.get<CounselorProfile[]>("/admin/counselors/pending"),
+      api.get<Booking[]>("/admin/bookings"),
+    ])
+      .then(([stats, pending, bookings]) => {
+        if (!active) return;
+        setAnalytics(stats);
+        setPendingCounselors(Array.isArray(pending) ? pending : []);
+        setRecentBookings(
+          Array.isArray(bookings) ? bookings.slice(0, 6) : []
+        );
+      })
+      .catch(() => {
+        if (active) toast.error("Unable to load admin overview.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role, reloadTick, toast]);
 
   const handleApprove = async (counselor: CounselorProfile) => {
     const ok = await confirm({
@@ -88,16 +99,13 @@ export default function AdminDashboardPage() {
         <div className="space-y-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Admin Operations
-              </p>
-              <h1 className="mt-1 font-serif text-headline-lg text-text-primary">
+              <h1 className="font-serif text-headline-lg text-text-primary">
                 Platform Overview
               </h1>
             </div>
             <Link
               href="/admin/counselors"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+              className="inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover"
             >
               <span>Manage Counselors</span>
             </Link>
@@ -105,15 +113,15 @@ export default function AdminDashboardPage() {
 
           {/* KPI Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
-                Pending Approvals
+                Pending Verifications
               </p>
               <p className="mt-2 font-serif text-3xl font-medium text-status-warning tabular-nums">
                 {loading ? "—" : pendingCounselors.length}
               </p>
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
                 Total Bookings
               </p>
@@ -121,15 +129,15 @@ export default function AdminDashboardPage() {
                 {loading ? "—" : totalBookings}
               </p>
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
                 Confirmed Sessions
               </p>
-              <p className="mt-2 font-serif text-3xl font-medium text-primary tabular-nums">
+              <p className="mt-2 font-serif text-3xl font-medium text-secondary tabular-nums">
                 {loading ? "—" : confirmedBookings}
               </p>
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-5">
               <p className="text-xs font-medium text-text-muted">
                 Total Revenue
               </p>
@@ -143,20 +151,20 @@ export default function AdminDashboardPage() {
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-xl font-medium text-text-primary">
-                Pending Counselor Applications ({pendingCounselors.length})
+                Pending Verifications ({pendingCounselors.length})
               </h2>
               <Link
                 href="/admin/counselors"
-                className="text-xs font-semibold text-primary hover:underline"
+                className="inline-flex min-h-[44px] sm:min-h-[32px] items-center px-1 text-xs font-semibold text-secondary underline"
               >
                 View all
               </Link>
             </div>
 
             {loading ? (
-              <div className="h-28 animate-pulse rounded-2xl border border-border-subtle bg-surface-elevated" />
+              <div className="h-28 animate-pulse rounded-[4px] border border-outline-variant bg-surface-bright" />
             ) : pendingCounselors.length === 0 ? (
-              <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-6 text-sm text-text-secondary shadow-ambient">
+              <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6 text-sm text-text-secondary">
                 All counselor applications are reviewed.
               </div>
             ) : (
@@ -164,31 +172,33 @@ export default function AdminDashboardPage() {
                 {pendingCounselors.map((c) => (
                   <div
                     key={c.id}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-ambient sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-3 rounded-[4px] border border-outline-variant bg-surface-bright p-5 sm:flex-row sm:items-center"
                   >
                     <div>
                       <p className="text-sm font-semibold text-text-primary">
                         {c.user?.full_name || "Applicant"}
                       </p>
-                      <p className="text-xs text-text-secondary">
-                        {c.user?.email} &bull;{" "}
-                        {c.credentials_url
-                          ? "Credentials uploaded"
-                          : "Awaiting credentials"}
+                      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-secondary">
+                        <span>{c.user?.email}</span>
+                        <span>
+                          {c.credentials_url
+                            ? "Credentials uploaded"
+                            : "Awaiting credentials"}
+                        </span>
                       </p>
                     </div>
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <Link
                         href={`/admin/counselors/${c.id}`}
-                        className="rounded-xl border border-border-subtle bg-background px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-surface-muted"
+                        className="inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-text-primary hover:bg-surface-muted"
                       >
-                        Inspect
+                        View details
                       </Link>
                       <button
                         type="button"
                         disabled={approvingId === c.id}
                         onClick={() => handleApprove(c)}
-                        className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                        className="min-h-[44px] sm:min-h-[36px] rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                       >
                         {approvingId === c.id ? "Approving…" : "Approve"}
                       </button>
@@ -207,15 +217,64 @@ export default function AdminDashboardPage() {
               </h2>
               <Link
                 href="/admin/bookings"
-                className="text-xs font-semibold text-primary hover:underline"
+                className="inline-flex min-h-[44px] sm:min-h-[32px] items-center px-1 text-xs font-semibold text-secondary underline"
               >
                 View all bookings
               </Link>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-border-subtle bg-surface-elevated shadow-ambient">
+            {/* Mobile Stacked Booking Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+              {!loading && recentBookings.length === 0 ? (
+                <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6 text-center text-sm text-text-muted">
+                  No bookings recorded yet.
+                </div>
+              ) : (
+                recentBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="rounded-[4px] border border-outline-variant bg-surface-bright p-4 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-text-primary">
+                          {b.client_name || b.client?.full_name || "Client"}
+                        </p>
+                        <p className="text-xs text-text-secondary">
+                          with{" "}
+                          {b.counselor_name ||
+                            b.counselor?.user?.full_name ||
+                            "Counselor"}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-surface-container-low px-2.5 py-0.5 text-[11px] font-semibold capitalize text-text-primary">
+                        {b.status === "no_show"
+                          ? "No Show"
+                          : b.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2.5">
+                      <span className="text-sm font-semibold text-text-primary tabular-nums">
+                        {b.payment?.amount != null
+                          ? `₱${Number(b.payment.amount).toLocaleString()}`
+                          : "—"}
+                      </span>
+                      <Link
+                        href={`/admin/bookings/${b.id}`}
+                        className="inline-flex min-h-[44px] items-center rounded-full border border-outline-variant bg-surface-bright px-4 py-2 text-xs font-semibold text-secondary underline"
+                      >
+                        View details
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto rounded-[4px] border border-outline-variant bg-surface-bright">
               <table className="w-full min-w-[600px] text-left text-sm">
-                <thead className="border-b border-border-subtle bg-surface-muted/60 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                <thead className="border-b border-outline-variant bg-surface-container-low text-xs font-semibold uppercase tracking-wider text-text-muted">
                   <tr>
                     <th className="px-5 py-3">Client</th>
                     <th className="px-5 py-3">Counselor</th>
@@ -224,7 +283,7 @@ export default function AdminDashboardPage() {
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-subtle">
+                <tbody className="divide-y divide-outline-variant">
                   {recentBookings.map((b) => (
                     <tr key={b.id} className="hover:bg-background/60">
                       <td className="px-5 py-3 font-medium text-text-primary">
@@ -235,8 +294,12 @@ export default function AdminDashboardPage() {
                           b.counselor?.user?.full_name ||
                           "Counselor"}
                       </td>
-                      <td className="px-5 py-3 capitalize text-xs font-semibold text-text-secondary">
-                        {b.status.replace("_", " ")}
+                      <td className="px-5 py-3">
+                        <span className="inline-flex rounded-full bg-surface-container-low px-2.5 py-0.5 text-xs font-semibold capitalize text-text-primary">
+                          {b.status === "no_show"
+                            ? "No Show"
+                            : b.status.replaceAll("_", " ")}
+                        </span>
                       </td>
                       <td className="px-5 py-3 font-medium text-text-primary tabular-nums">
                         {b.payment?.amount != null
@@ -246,9 +309,9 @@ export default function AdminDashboardPage() {
                       <td className="px-5 py-3 text-right">
                         <Link
                           href={`/admin/bookings/${b.id}`}
-                          className="text-xs font-semibold text-primary hover:underline"
+                          className="inline-flex min-h-[32px] items-center px-1 text-xs font-semibold text-secondary underline"
                         >
-                          View
+                          View details
                         </Link>
                       </td>
                     </tr>

@@ -53,12 +53,12 @@ def create_refresh_token(data: dict) -> str:
     return jwt.encode(to_encode, settings.JWT_SECRET, algorithm=ALGORITHM)
 
 
-def decode_refresh_token(token: str) -> str | None:
+def decode_refresh_payload(token: str) -> dict | None:
     try:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
         if payload.get("type") != "refresh":
             return None
-        return payload.get("sub")
+        return payload
     except JWTError:
         return None
 
@@ -93,7 +93,7 @@ async def verify_captcha(
                 return False
             if result.get("score", 0.0) < 0.5:
                 return False
-            if expected_action and result.get("action") and result.get("action") != expected_action:
+            if expected_action and result.get("action") != expected_action:
                 logger.warning(
                     "CAPTCHA action mismatch: expected=%s got=%s",
                     expected_action,

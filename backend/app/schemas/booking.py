@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.booking import BookingStatus
 from app.schemas.payment import PaymentResponse
@@ -14,10 +14,15 @@ class BookingBase(BaseModel):
 
 
 class BookingCreate(BookingBase):
-    intake_concern_category: str = Field(..., min_length=1, max_length=100)
+    intake_concern_category: str = Field(..., min_length=1, max_length=500)
     intake_notes: str | None = Field(default=None, max_length=2000)
     captcha_token: str = Field(..., max_length=4096)
     honeypot: str | None = None
+
+    @field_validator("intake_concern_category", mode="before")
+    @classmethod
+    def strip_concern_category(cls, v: str) -> str:
+        return v.strip() if isinstance(v, str) else v
 
 
 class BookingRescheduleRequest(BaseModel):
@@ -61,7 +66,6 @@ class IntakeFormResponse(BaseModel):
 
 class BookingCounselorResponse(BookingResponse):
     intake_form: IntakeFormResponse | None = None
-    payment: PaymentResponse | None = None
 
 
 class BookingCounselorPaymentInfo(BaseModel):

@@ -5,8 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { api, ApiError } from "@/lib/api";
-import { getDashboardPathForRole } from "@/lib/routes";
-import type { User } from "@/types";
+import { getDashboardPathForRole, getSafeRedirectPath } from "@/lib/routes";
 
 function LoginForm() {
   const router = useRouter();
@@ -16,10 +15,7 @@ function LoginForm() {
   const isVerified = searchParams.get("verified") === "true";
   const isReset = searchParams.get("reset") === "true";
   const rawRedirect = searchParams.get("redirect");
-  const safeRedirect =
-    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
-      ? rawRedirect
-      : null;
+  const safeRedirect = getSafeRedirectPath(rawRedirect);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,13 +34,12 @@ function LoginForm() {
         password,
       });
 
-      await checkAuth();
-      const me = await api.get<User>("/auth/me");
+      const me = await checkAuth();
 
       if (safeRedirect) {
         router.push(safeRedirect);
       } else {
-        router.push(getDashboardPathForRole(me.role));
+        router.push(getDashboardPathForRole(me?.role));
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -58,7 +53,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-7 sm:p-9 shadow-ambient">
+    <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">
       <div className="text-center">
         <Link
           href="/"
@@ -140,7 +135,7 @@ function LoginForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="mt-1.5 w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-1.5 w-full rounded-[4px] border border-outline-variant bg-background px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </div>
 
@@ -160,7 +155,7 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="w-full rounded-xl border border-border-subtle bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-full rounded-[4px] border border-outline-variant bg-background py-2.5 pl-4 pr-11 text-sm text-text-primary placeholder:text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
             <button
               type="button"
@@ -189,7 +184,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={isLoading}
-          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {isLoading ? (
             <>
@@ -243,11 +238,11 @@ export default function LoginPage() {
 
         <Suspense
           fallback={
-            <div className="rounded-3xl border border-border-subtle bg-surface-elevated p-7 sm:p-9">
+            <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-7 sm:p-9">
               <h1 className="font-serif text-headline-lg text-primary">
                 Welcome back
               </h1>
-              <div className="mt-6 h-64 animate-pulse rounded-2xl bg-surface-muted" />
+              <div className="mt-6 h-64 animate-pulse rounded-[4px] bg-surface-muted" />
             </div>
           }
         >

@@ -24,7 +24,6 @@
   --gutter: clamp(1rem, 0.65rem + 1.6vw, 2.5rem);
   --z-content: 1;
   --z-header: 50;
-  --z-cursor: 80;
   --z-curtain: 90;
 }
 
@@ -127,30 +126,10 @@
 }
 
 @layer utilities {
-  .shadow-ambient {
-    box-shadow: 0 4px 20px rgba(17, 26, 34, 0.045), 0 1px 3px rgba(17, 26, 34, 0.035);
-  }
-  .shadow-ambient-hover:hover {
-    box-shadow: 0 12px 30px rgba(17, 26, 34, 0.08), 0 2px 6px rgba(17, 26, 34, 0.045);
-  }
-  .custom-shadow {
-    box-shadow: 0 4px 20px rgba(17, 26, 34, 0.045), 0 1px 3px rgba(17, 26, 34, 0.035);
-  }
-  .custom-hover-shadow:hover {
-    box-shadow: 0 10px 26px rgba(17, 26, 34, 0.08), 0 2px 6px rgba(17, 26, 34, 0.045);
-  }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 
-  .font-display-sm,
-  .text-display-sm {
-    font-family: var(--font-serif);
-    font-size: 36px;
-    line-height: 44px;
-    letter-spacing: -0.02em;
-    font-weight: 400;
-  }
   .text-headline-xl,
   .font-headline-xl {
     font-family: var(--font-serif);
@@ -242,6 +221,28 @@ html {
   background: var(--c-bg);
   color: var(--c-fg);
   overflow-x: clip;
+  scrollbar-color: rgba(17, 26, 34, 0.28) var(--c-bg);
+  scrollbar-width: thin;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+input,
+textarea {
+  caret-color: var(--c-accent);
+}
+
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
 }
 
 body {
@@ -293,11 +294,7 @@ html.lenis body {
   pointer-events: none;
 }
 
-/* Hidden-until-revealed (gated on html.motion, so reduced-motion & no-JS stay visible) */
-.motion [data-split],
-.motion [data-reveal] {
-  visibility: hidden;
-}
+/* Split line box padding without hiding content before scroll */
 .split-line {
   padding-bottom: 0.08em;
   margin-bottom: -0.08em;

@@ -11,7 +11,6 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-empty-object-type": "warn",
       "react/no-unescaped-entities": "off",
       "react-hooks/immutability": "warn",
-      "react-hooks/set-state-in-effect": "warn",
     },
   },
   // Override default ignores of eslint-config-next.
