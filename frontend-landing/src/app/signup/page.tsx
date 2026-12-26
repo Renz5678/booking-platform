@@ -123,7 +123,7 @@ function SignupForm() {
         <p className="mt-1.5 text-sm text-text-secondary">
           {step === "register"
             ? "Join Alaga to view live counselor availability and book private sessions."
-            : `Enter the 6-digit code sent to ${email}.`}
+            : `Enter the 6-digit code sent to ${email}. If you don't see it, please check your spam or junk folder.`}
         </p>
       </div>
 
