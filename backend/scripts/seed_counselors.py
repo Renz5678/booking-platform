@@ -1,4 +1,5 @@
 import asyncio
+import os
 import secrets
 import sys
 from pathlib import Path
@@ -14,8 +15,9 @@ from app.services.auth_service import get_password_hash
 
 COUNSELORS = [
     {
-        "email": "princess.gaganao@alaga.ph",
+        "email": "arjelgaganaoo@gmail.com",
         "full_name": "Dr. Princess Lara V. Gaganao",
+        "photo_url": "/images/princess.jpg",
         "specialization_tags": [
             "Personal & Academic Growth",
             "Career Development",
@@ -30,8 +32,9 @@ COUNSELORS = [
         ),
     },
     {
-        "email": "danree.degula@alaga.ph",
+        "email": "danreedegula2489@gmail.com",
         "full_name": "Sir Danree De Gula, LPT, MAEd, RGC",
+        "photo_url": "/images/danree.jpg",
         "specialization_tags": [
             "Career Guidance",
             "Personal & Social Development",
@@ -46,8 +49,9 @@ COUNSELORS = [
         ),
     },
     {
-        "email": "jasmin.santos@alaga.ph",
+        "email": "jasgacutansantos@gmail.com",
         "full_name": "Dr. Jasmin Gacutan-Santos",
+        "photo_url": "/images/jasmin.jpg",
         "specialization_tags": [
             "Mental Wellness",
             "Student Empowerment",
@@ -65,16 +69,18 @@ COUNSELORS = [
 
 
 async def seed() -> None:
+    temp_password = os.getenv("TEMP_COUNSELOR_PASSWORD")
     async with AsyncSessionLocal() as db:
         for entry in COUNSELORS:
             res = await db.execute(select(User).where(User.email == entry["email"]))
             user = res.scalars().first()
 
             if not user:
+                raw_password = temp_password or secrets.token_urlsafe(32)
                 user = User(
                     email=entry["email"],
                     full_name=entry["full_name"],
-                    password_hash=get_password_hash(secrets.token_urlsafe(32)),
+                    password_hash=get_password_hash(raw_password),
                     role=RoleEnum.counselor,
                     is_verified=True,
                 )
@@ -85,6 +91,8 @@ async def seed() -> None:
                 user.role = RoleEnum.counselor
                 user.full_name = entry["full_name"]
                 user.is_verified = True
+                if temp_password:
+                    user.password_hash = get_password_hash(temp_password)
                 print(f"Updated existing user: {entry['full_name']} ({entry['email']})")
 
             prof_res = await db.execute(
@@ -97,7 +105,7 @@ async def seed() -> None:
                     user_id=user.id,
                     bio=entry["bio"],
                     specialization_tags=entry["specialization_tags"],
-                    photo_url=None,
+                    photo_url=entry["photo_url"],
                     is_verified=True,
                     is_active=True,
                 )
@@ -106,6 +114,7 @@ async def seed() -> None:
             else:
                 profile.bio = entry["bio"]
                 profile.specialization_tags = entry["specialization_tags"]
+                profile.photo_url = entry["photo_url"]
                 profile.is_verified = True
                 profile.is_active = True
                 print(f"Updated profile for: {entry['full_name']}")

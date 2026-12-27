@@ -25,9 +25,8 @@ export default function Footer() {
               >
                 {site.name}
               </Link>
-              <p className="mt-4 max-w-sm text-body-md text-on-surface-variant">
-                Confidential, PRC-licensed online counseling tailored for the
-                Philippines.
+              <p className="mt-4 max-w-sm font-serif italic text-body-md text-on-surface-variant">
+                {site.motto}
               </p>
             </div>
 

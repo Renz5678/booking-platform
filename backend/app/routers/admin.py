@@ -137,11 +137,19 @@ async def invite_counselor(
     from app.services.email_service import send_counselor_invite_email
 
     background_tasks.add_task(send_counselor_invite_email, data.email, invite_token)
-    
+
+    logger.info(
+        "ADMIN_AUDIT actor=%s action=invite_counselor target_user=%s",
+        current_user.id,
+        new_user.id,
+    )
+
     return {"msg": "Invite sent successfully."}
 
 @router.post("/counselors/{counselor_id}/verify", response_model=dict)
+@limiter.limit("20/minute")
 async def verify_counselor(
+    request: Request,
     counselor_id: str,
     current_user: User = Depends(require_role(["admin"])),
     db: AsyncSession = Depends(get_db),
@@ -159,11 +167,19 @@ async def verify_counselor(
     counselor.is_active = True
     await db.commit()
 
+    logger.info(
+        "ADMIN_AUDIT actor=%s action=verify_counselor target=%s",
+        current_user.id,
+        counselor_id,
+    )
+
     return {"msg": "Counselor approved and verified."}
 
 
 @router.post("/counselors/{counselor_id}/reject", response_model=dict)
+@limiter.limit("20/minute")
 async def reject_counselor(
+    request: Request,
     counselor_id: str,
     current_user: User = Depends(require_role(["admin"])),
     db: AsyncSession = Depends(get_db),
@@ -188,7 +204,7 @@ async def reject_counselor(
     await db.commit()
 
     logger.info(
-        "Admin %s rejected counselor %s. Reason: %s",
+        "ADMIN_AUDIT actor=%s action=reject_counselor target=%s reason=%s",
         current_user.id,
         counselor_id,
         reason or "No reason provided",
@@ -198,7 +214,9 @@ async def reject_counselor(
 
 
 @router.post("/counselors/{counselor_id}/deactivate", response_model=dict)
+@limiter.limit("20/minute")
 async def deactivate_counselor(
+    request: Request,
     counselor_id: str,
     current_user: User = Depends(require_role(["admin"])),
     db: AsyncSession = Depends(get_db),
@@ -218,7 +236,11 @@ async def deactivate_counselor(
     counselor.is_active = False
     await db.commit()
 
-    logger.info("Admin %s deactivated counselor %s.", current_user.id, counselor_id)
+    logger.info(
+        "ADMIN_AUDIT actor=%s action=deactivate_counselor target=%s",
+        current_user.id,
+        counselor_id,
+    )
 
     return {"msg": "Counselor deactivated.", "counselor_id": counselor_id}
 
@@ -347,7 +369,11 @@ async def get_analytics(
 @router.get("/content", response_model=list[ContentResponse])
 @limiter.limit("60/minute")
 async def get_all_content(request: Request, db: AsyncSession = Depends(get_db)):
-    """Admin: Get all dynamic site content. (Can also be public)"""
+    """Public read-only endpoint for dynamic site content (FAQ, crisis banner, etc.).
+
+    Kept under /admin/content for backward compatibility with existing frontend callers.
+    Write access is restricted to admins via PUT /admin/content/{key}.
+    """
     result = await db.execute(select(SiteContent))
     content_list = result.scalars().all()
     
@@ -363,7 +389,9 @@ async def get_all_content(request: Request, db: AsyncSession = Depends(get_db)):
 
 
 @router.put("/content/{key}", response_model=ContentResponse)
+@limiter.limit("20/minute")
 async def update_content(
+    request: Request,
     key: str,
     update_data: ContentUpdate,
     current_user: User = Depends(require_role(["admin"])),
@@ -384,7 +412,13 @@ async def update_content(
         
     await db.commit()
     await db.refresh(content)
-    
+
+    logger.info(
+        "ADMIN_AUDIT actor=%s action=update_content target_key=%s",
+        current_user.id,
+        key,
+    )
+
     return ContentResponse(
         key=content.key, 
         value=content.value, 

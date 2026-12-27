@@ -933,7 +933,7 @@ async def test_confirmed_reschedule_blocked_within_24h_prevents_refund_bypass(
     db.add(
         Payment(
             booking_id=booking.id,
-            amount=1500.0,
+            amount=700.0,
             currency="PHP",
             provider="manual",
             status=PaymentStatus.paid,
@@ -1221,3 +1221,108 @@ async def test_cancel_booking_rejects_started_confirmed_session(async_client: As
         cookies={"access_token": token},
     )
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.asyncio
+async def test_resend_otp_skips_invited_counselor(async_client: AsyncClient, db):
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import patch
+
+    from app.models.user import RoleEnum, User
+    from app.services.auth_service import get_password_hash, hash_reset_token
+
+    invited = User(
+        email="invited-counselor@example.com",
+        password_hash=get_password_hash("StrongPass1"),
+        full_name="Invited Counselor",
+        role=RoleEnum.counselor,
+        is_verified=False,
+        invite_token=hash_reset_token("raw-invite-token"),
+        invite_token_expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+    )
+    db.add(invited)
+    await db.commit()
+
+    with patch("app.routers.auth.send_verification_email") as mock_send:
+        resp = await async_client.post(
+            "/auth/resend-otp",
+            json={"email": "invited-counselor@example.com"},
+        )
+    assert resp.status_code == status.HTTP_200_OK
+    mock_send.assert_not_called()
+    await db.refresh(invited)
+    assert invited.verification_otp is None
+
+
+@pytest.mark.asyncio
+async def test_login_returns_generic_401_when_account_locked(async_client: AsyncClient, db):
+    from datetime import datetime, timedelta, timezone
+
+    from app.models.user import RoleEnum, User
+    from app.services.auth_service import get_password_hash
+
+    user = User(
+        email="locked-admin@example.com",
+        password_hash=get_password_hash("StrongPass1"),
+        full_name="Locked Admin",
+        role=RoleEnum.admin,
+        is_verified=True,
+        failed_login_attempts=5,
+        locked_until=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+    db.add(user)
+    await db.commit()
+
+    resp = await async_client.post(
+        "/auth/login",
+        json={"email": "locked-admin@example.com", "password": "StrongPass1"},
+    )
+    assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+    assert resp.json()["detail"] == "Incorrect email or password"
+
+
+@pytest.mark.asyncio
+async def test_admin_login_uses_shorter_refresh_token_ttl(async_client: AsyncClient, db):
+    from datetime import datetime, timezone
+
+    from app.models.user import RoleEnum, User
+    from app.services.auth_service import decode_refresh_payload, get_password_hash
+
+    admin_user = User(
+        email="ttl-admin@example.com",
+        password_hash=get_password_hash("StrongPass1"),
+        full_name="TTL Admin",
+        role=RoleEnum.admin,
+        is_verified=True,
+    )
+    client_user = User(
+        email="ttl-client@example.com",
+        password_hash=get_password_hash("StrongPass1"),
+        full_name="TTL Client",
+        role=RoleEnum.client,
+        is_verified=True,
+    )
+    db.add_all([admin_user, client_user])
+    await db.commit()
+
+    admin_resp = await async_client.post(
+        "/auth/login",
+        json={"email": "ttl-admin@example.com", "password": "StrongPass1"},
+    )
+    assert admin_resp.status_code == status.HTTP_200_OK
+    admin_refresh = admin_resp.cookies.get("refresh_token")
+    assert admin_refresh
+    admin_exp = decode_refresh_payload(admin_refresh)["exp"]
+
+    client_resp = await async_client.post(
+        "/auth/login",
+        json={"email": "ttl-client@example.com", "password": "StrongPass1"},
+    )
+    assert client_resp.status_code == status.HTTP_200_OK
+    client_refresh = client_resp.cookies.get("refresh_token")
+    assert client_refresh
+    client_exp = decode_refresh_payload(client_refresh)["exp"]
+
+    now_ts = datetime.now(timezone.utc).timestamp()
+    assert admin_exp - now_ts <= 25 * 3600
+    assert client_exp - now_ts >= 6 * 24 * 3600
