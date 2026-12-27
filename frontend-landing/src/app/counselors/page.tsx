@@ -360,9 +360,10 @@ function CounselorsContent() {
             Find the right counselor for you
           </h1>
           <p className="mt-3 min-h-[48px] text-body-md text-text-secondary">
-            Browse PRC-licensed mental health professionals. Sessions are
-            &#8369;700 per hour.{" "}
-            {!user && (
+            Browse PRC-licensed mental health professionals.{" "}
+            {user ? (
+              "Sessions are \u20B1700 per hour."
+            ) : (
               <span>
                 <Link
                   href="/login?redirect=/counselors"
@@ -557,15 +558,21 @@ function CounselorsContent() {
                     </div>
 
                     <div className="mt-6 border-t border-outline-variant pt-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <span className="text-xs text-text-muted">
-                            Session Rate
-                          </span>
-                          <p className="text-sm font-semibold text-text-primary tabular-nums">
-                            &#8369;700 / hr
-                          </p>
-                        </div>
+                      <div
+                        className={`flex flex-wrap items-center gap-3 ${
+                          user ? "justify-between" : "justify-end"
+                        }`}
+                      >
+                        {user && (
+                          <div>
+                            <span className="text-xs text-text-muted">
+                              Session Rate
+                            </span>
+                            <p className="text-sm font-semibold text-text-primary tabular-nums">
+                              &#8369;700 / hr
+                            </p>
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/counselors/${counselor.id}`}

@@ -206,9 +206,11 @@ export default function CounselorProfilePage() {
                       </span>
                       PRC-Verified Practitioner
                     </span>
-                    <span className="rounded-full border border-outline-variant bg-background px-3 py-1 text-text-primary tabular-nums">
-                      &#8369;700 / 60 min
-                    </span>
+                    {user && (
+                      <span className="rounded-full border border-outline-variant bg-background px-3 py-1 text-text-primary tabular-nums">
+                        &#8369;700 / 60 min
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -251,9 +253,11 @@ export default function CounselorProfilePage() {
                 <h2 className="font-serif text-xl font-medium text-text-primary">
                   Book a Session
                 </h2>
-                <span className="text-sm font-semibold text-secondary tabular-nums">
-                  &#8369;700 / 60 min
-                </span>
+                {user && (
+                  <span className="text-sm font-semibold text-secondary tabular-nums">
+                    &#8369;700 / 60 min
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-xs text-text-secondary">
                 All session times are shown in Philippine Time.
