@@ -44,7 +44,7 @@ export default function TermsOfServicePage() {
               </h2>
               <p className="mt-3">
                 {site.name} provides a scheduling and intake platform that
-                connects clients with independent, PRC-licensed counselors and
+                connects clients with independent, licensed counselors and
                 psychologists in the Philippines. Counseling services are
                 delivered directly by the selected practitioner.
               </p>
@@ -86,7 +86,7 @@ export default function TermsOfServicePage() {
               </h2>
               <p className="mt-3">
                 Sessions are priced at a flat rate of{" "}
-                <strong className="text-primary">&#8369;1,500 per hour</strong>{" "}
+                <strong className="text-primary">&#8369;700 per hour</strong>{" "}
                 with no hidden platform fees. When you submit a booking request,
                 your slot is held for 60 minutes with status{" "}
                 <strong className="text-primary">Pending Payment</strong>.

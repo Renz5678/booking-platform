@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     FRONTEND_URL: str
     CORS_ORIGINS: str = ""  # Optional comma-separated additional allowed origins
     ENVIRONMENT: str = "development"  # Set to "production" to disable dev-only endpoints
-    SESSION_HOURLY_RATE: float = 1500.0
+    SESSION_HOURLY_RATE: float = 700.0
     REDIS_URL: str = "redis://localhost:6379/0"
     RECAPTCHA_SECRET_KEY: str = ""
     ADMIN_EMAIL: str = ""

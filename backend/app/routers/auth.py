@@ -26,6 +26,8 @@ from app.schemas.user import (
     _normalize_email,
 )
 from app.services.auth_service import (
+    ADMIN_REFRESH_TOKEN_EXPIRE_DAYS,
+    REFRESH_TOKEN_EXPIRE_DAYS,
     create_access_token,
     create_refresh_token,
     decode_refresh_payload,
@@ -34,7 +36,6 @@ from app.services.auth_service import (
     hash_reset_token,
     verify_captcha,
     verify_password,
-    REFRESH_TOKEN_EXPIRE_DAYS,
 )
 from app.services.email_service import send_password_reset_email, send_verification_email
 
@@ -194,7 +195,7 @@ async def resend_otp(
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
 
-    if user and not user.is_verified:
+    if user and not user.is_verified and not user.invite_token:
         now = datetime.now(timezone.utc)
         existing_expiry = _as_utc(user.verification_otp_expires_at)
         # 60-second per-account cooldown prevents inbox bombing across rotated IPs.
@@ -268,10 +269,10 @@ async def login(
         now = datetime.now(timezone.utc)
         locked_until = _as_utc(user.locked_until)
         if locked_until and locked_until > now:
-            remaining = (locked_until - now).total_seconds() // 60
+            logger.warning("Login attempt while account locked for user_id=%s", user.id)
             raise HTTPException(
-                status_code=429,
-                detail=f"Account locked. Try again in {int(remaining) + 1} minutes."
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect email or password",
             )
         if locked_until and locked_until <= now:
             user.failed_login_attempts = 0
@@ -301,10 +302,18 @@ async def login(
     user.locked_until = None
     await db.commit()
 
-    # Issue token
+    # Issue token (shorter refresh lifetime for admin accounts)
+    refresh_days = (
+        ADMIN_REFRESH_TOKEN_EXPIRE_DAYS
+        if user.role == RoleEnum.admin
+        else REFRESH_TOKEN_EXPIRE_DAYS
+    )
     pwd_fp = get_password_fingerprint(user.password_hash)
     access_token = create_access_token(data={"sub": str(user.id), "pwd": pwd_fp})
-    refresh_token = create_refresh_token(data={"sub": str(user.id), "pwd": pwd_fp})
+    refresh_token = create_refresh_token(
+        data={"sub": str(user.id), "pwd": pwd_fp},
+        expires_delta=timedelta(days=refresh_days),
+    )
 
     cookie_kwargs = _cookie_security_kwargs()
 
@@ -319,7 +328,7 @@ async def login(
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
-        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        max_age=refresh_days * 24 * 60 * 60,
         **cookie_kwargs,
     )
 
@@ -361,10 +370,18 @@ async def refresh_token(request: Request, response: Response, db: AsyncSession =
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
 
-    # Issue new tokens
+    # Issue new tokens (shorter refresh lifetime for admin accounts)
+    refresh_days = (
+        ADMIN_REFRESH_TOKEN_EXPIRE_DAYS
+        if user.role == RoleEnum.admin
+        else REFRESH_TOKEN_EXPIRE_DAYS
+    )
     pwd_fp = get_password_fingerprint(user.password_hash)
     new_access_token = create_access_token(data={"sub": str(user.id), "pwd": pwd_fp})
-    new_refresh_token = create_refresh_token(data={"sub": str(user.id), "pwd": pwd_fp})
+    new_refresh_token = create_refresh_token(
+        data={"sub": str(user.id), "pwd": pwd_fp},
+        expires_delta=timedelta(days=refresh_days),
+    )
 
     cookie_kwargs = _cookie_security_kwargs()
 
@@ -378,7 +395,7 @@ async def refresh_token(request: Request, response: Response, db: AsyncSession =
     response.set_cookie(
         key="refresh_token",
         value=new_refresh_token,
-        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        max_age=refresh_days * 24 * 60 * 60,
         **cookie_kwargs,
     )
 
@@ -427,6 +444,11 @@ async def change_password(
     await db.commit()
 
     # Rotate cookies for the current session while invalidating all other sessions via pwd fingerprint.
+    refresh_days = (
+        ADMIN_REFRESH_TOKEN_EXPIRE_DAYS
+        if current_user.role == RoleEnum.admin
+        else REFRESH_TOKEN_EXPIRE_DAYS
+    )
     pwd_fp = get_password_fingerprint(current_user.password_hash)
     cookie_kwargs = _cookie_security_kwargs()
     response.set_cookie(
@@ -437,8 +459,11 @@ async def change_password(
     )
     response.set_cookie(
         key="refresh_token",
-        value=create_refresh_token(data={"sub": str(current_user.id), "pwd": pwd_fp}),
-        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        value=create_refresh_token(
+            data={"sub": str(current_user.id), "pwd": pwd_fp},
+            expires_delta=timedelta(days=refresh_days),
+        ),
+        max_age=refresh_days * 24 * 60 * 60,
         **cookie_kwargs,
     )
     return {"msg": "Password updated successfully"}

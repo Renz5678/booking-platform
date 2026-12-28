@@ -18,7 +18,7 @@ const DEFAULT_FAQS: FaqItem[] = [
   {
     question: "Are all counselors on Alaga licensed?",
     answer:
-      "Yes. Every mental health professional on Alaga submits their valid PRC license and credentials for verification by our team before their profile goes live.",
+      "Yes. Every mental health professional on Alaga submits their credentials for verification by our team before their profile goes live.",
   },
   {
     question: "How does payment and confirmation work?",

@@ -125,7 +125,7 @@ export default function AdminCounselorsPage() {
         c.user?.full_name || "this applicant"
       }:`,
       label: "Rejection Reason",
-      placeholder: "e.g., PRC license document is unreadable",
+      placeholder: "e.g., Credential document is unreadable",
       confirmText: "Reject Application",
       variant: "danger",
       required: true,
@@ -183,7 +183,7 @@ export default function AdminCounselorsPage() {
                 Counselors Management
               </h1>
               <p className="mt-1 text-sm text-text-secondary">
-                Invite practitioners, verify PRC credentials, and manage active
+                Invite practitioners, verify credentials, and manage active
                 profiles.
               </p>
             </div>

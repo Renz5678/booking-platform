@@ -141,7 +141,7 @@ async def test_booking_flow_timezone_and_calendar_sync(
     assert booking_resp.status_code == 201
     booking_body = booking_resp.json()
     assert booking_body["payment_window_minutes"] == 60
-    assert booking_body["amount"] == 1500.0
+    assert booking_body["amount"] == 700.0
     booking_id = booking_body["booking_id"]
 
     # 5b. Verify GET /bookings/me includes payment and GET /bookings/counselor/me includes client_name
@@ -149,7 +149,7 @@ async def test_booking_flow_timezone_and_calendar_sync(
     assert my_bookings_resp.status_code == 200
     my_bookings = my_bookings_resp.json()
     assert len(my_bookings) == 1
-    assert my_bookings[0]["payment"]["amount"] == 1500.0
+    assert my_bookings[0]["payment"]["amount"] == 700.0
 
     c_login_resp = await async_client.post(
         "/auth/login",
@@ -380,7 +380,7 @@ async def test_booking_validation_and_sweeper_preserves_proof(
     db.add(
         Payment(
             booking_id=b_with_proof.id,
-            amount=1500.0,
+            amount=700.0,
             currency="PHP",
             provider="manual",
             status=PaymentStatus.pending,

@@ -24,6 +24,15 @@ export function getSafeImageSrc(raw?: string | null): string | null {
   return getSafeHttpUrl(trimmed);
 }
 
+export function getSafePhotoSrc(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  return getSafeHttpUrl(trimmed);
+}
+
 export function isSafeDocumentUrl(raw?: string | null): boolean {
   if (!raw) return false;
   const trimmed = raw.trim();

@@ -15,7 +15,7 @@ import { useToast } from "@/context/ToastContext";
 import { api, ApiError } from "@/lib/api";
 import { getCaptchaToken } from "@/lib/captcha";
 import { getInitials } from "@/lib/routes";
-import { getSafeHttpUrl } from "@/lib/safeUrl";
+import { getSafePhotoSrc } from "@/lib/safeUrl";
 import type { CounselorProfile } from "@/types";
 
 function getMonday(d: Date): Date {
@@ -281,7 +281,7 @@ function CounselorsContent() {
     selectedStartHour !== null && selectedEndHour !== null
       ? selectedEndHour - selectedStartHour
       : 0;
-  const estimatedTotal = durationHours > 0 ? 1500 * durationHours : 0;
+  const estimatedTotal = durationHours > 0 ? 700 * durationHours : 0;
 
   const handleBookingSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -360,9 +360,10 @@ function CounselorsContent() {
             Find the right counselor for you
           </h1>
           <p className="mt-3 min-h-[48px] text-body-md text-text-secondary">
-            Browse PRC-licensed mental health professionals. Sessions are
-            &#8369;1,500 per hour.{" "}
-            {!user && (
+            Browse licensed mental health professionals.{" "}
+            {user ? (
+              "Sessions are \u20B1700 per hour."
+            ) : (
               <span>
                 <Link
                   href="/login?redirect=/counselors"
@@ -513,11 +514,11 @@ function CounselorsContent() {
                   >
                     <div>
                       <div className="flex items-start gap-4">
-                        {getSafeHttpUrl(counselor.photo_url) ? (
+                        {getSafePhotoSrc(counselor.photo_url) ? (
                           <img
-                            src={getSafeHttpUrl(counselor.photo_url)!}
+                            src={getSafePhotoSrc(counselor.photo_url)!}
                             alt={fullName}
-                            className="h-14 w-14 shrink-0 rounded-full object-cover border border-outline-variant"
+                            className="h-14 w-14 shrink-0 rounded-full object-cover object-top border border-outline-variant"
                           />
                         ) : (
                           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary-container font-serif text-lg font-medium text-secondary">
@@ -529,7 +530,7 @@ function CounselorsContent() {
                             {fullName}
                           </h2>
                           <p className="mt-0.5 text-xs font-medium text-secondary">
-                            PRC-Verified Practitioner
+                            Verified Practitioner
                           </p>
                         </div>
                       </div>
@@ -557,15 +558,21 @@ function CounselorsContent() {
                     </div>
 
                     <div className="mt-6 border-t border-outline-variant pt-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <span className="text-xs text-text-muted">
-                            Session Rate
-                          </span>
-                          <p className="text-sm font-semibold text-text-primary tabular-nums">
-                            &#8369;1,500 / hr
-                          </p>
-                        </div>
+                      <div
+                        className={`flex flex-wrap items-center gap-3 ${
+                          user ? "justify-between" : "justify-end"
+                        }`}
+                      >
+                        {user && (
+                          <div>
+                            <span className="text-xs text-text-muted">
+                              Session Rate
+                            </span>
+                            <p className="text-sm font-semibold text-text-primary tabular-nums">
+                              &#8369;700 / hr
+                            </p>
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/counselors/${counselor.id}`}
@@ -685,7 +692,7 @@ function CounselorsContent() {
                             }`}
                           >
                             {hrs} {hrs === 1 ? "hr" : "hrs"} (&#8369;
-                            {(1500 * hrs).toLocaleString()})
+                            {(700 * hrs).toLocaleString()})
                           </button>
                         );
                       })}
@@ -715,7 +722,7 @@ function CounselorsContent() {
                     </div>
                   ) : (
                     <p className="text-xs sm:text-sm text-text-secondary">
-                      Select an open slot above (&#8369;1,500/hr).
+                      Select an open slot above (&#8369;700/hr).
                     </p>
                   )}
 
@@ -756,7 +763,7 @@ function CounselorsContent() {
                         <p className="text-xs text-text-secondary tabular-nums">
                           Total Fee: &#8369;{estimatedTotal.toLocaleString()}{" "}
                           ({durationHours}{" "}
-                          {durationHours === 1 ? "hr" : "hrs"} at &#8369;1,500/hr)
+                          {durationHours === 1 ? "hr" : "hrs"} at &#8369;700/hr)
                         </p>
                       </div>
                       <button

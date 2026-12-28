@@ -164,7 +164,7 @@ class ForgotPasswordRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, v: str) -> str:
-        return _normalize_email(v)
+        return _validate_signup_email(v)
 
 
 class ResetPasswordRequest(BaseModel):

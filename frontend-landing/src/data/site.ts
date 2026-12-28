@@ -18,9 +18,18 @@ export interface FeaturedCounselor {
 export const site = {
   name: "Alaga",
   tagline: "Online counseling in the Philippines",
+  motto:
+    "Isang ligtas na espasyo para makinig, umunawa, at gumabay ng may malasakit",
+  acronym: [
+    { letter: "A", word: "ruga" },
+    { letter: "L", word: "ingap" },
+    { letter: "A", word: "lalay at" },
+    { letter: "G", word: "abay para sa" },
+    { letter: "A", word: "ting kapwa" },
+  ],
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://alaga.ph",
   description:
-    "Confidential 1-on-1 online therapy with PRC-licensed Filipino counselors and psychologists, scheduled in Philippine Time.",
+    "Confidential 1-on-1 online therapy with licensed Filipino counselors and psychologists, scheduled in Philippine Time.",
   hotline: "1553",
   email: "counseling858@gmail.com",
   privacyLaw: "RA 10173",
@@ -45,8 +54,8 @@ export const careSteps = [
   {
     index: "01",
     title: "Read profiles without the noise",
-    body: "Filter PRC-licensed psychologists and guidance counselors by focus area, clinical approach, and hourly rate before you commit to a call.",
-    detail: "Verified PRC credentials",
+    body: "Filter licensed psychologists and guidance counselors by focus area and clinical approach before you commit to a call.",
+    detail: "Verified credentials",
   },
   {
     index: "02",
@@ -75,7 +84,7 @@ export const trustCommitments = [
   },
   {
     label: "Verification",
-    title: "Active PRC licenses",
+    title: "Verified credentials",
     body: "Every practitioner submits active Professional Regulation Commission documentation reviewed by our clinical team.",
   },
   {
@@ -86,8 +95,7 @@ export const trustCommitments = [
 ];
 
 // Curated fallback practitioners shown only when the backend API is unreachable
-// or no live counselor profiles are returned yet. Leave photo_url as null until
-// real portraits are added (profile cards reserve space for pictures).
+// or no live counselor profiles are returned yet.
 export const fallbackCounselors: FeaturedCounselor[] = [
   {
     id: "featured-1",
@@ -100,8 +108,8 @@ export const fallbackCounselors: FeaturedCounselor[] = [
       "Values & Resilience",
     ],
     bio: "Licensed Guidance Counselor, Values Education Teacher, Mental Health Advocate, and Career Development Advocate passionate about guiding learners in their personal, academic, and career growth while promoting positive values, resilience, and holistic development to help students become responsible, confident, and future-ready.",
-    photo_url: null,
-    rate: 1500,
+    photo_url: "/images/princess.jpg",
+    rate: 700,
     isLive: false,
   },
   {
@@ -115,8 +123,8 @@ export const fallbackCounselors: FeaturedCounselor[] = [
       "Academic Growth",
     ],
     bio: "Teacher III at Gen. T. De Leon National High School and Certified Career Guidance Advocate championing Personal, Academic, Career, and Social Development—equipping students with life skills, decision-making tools, and career pathways in a safe, supportive space where no learner is left behind.",
-    photo_url: null,
-    rate: 1500,
+    photo_url: "/images/danree.jpg",
+    rate: 700,
     isLive: false,
   },
   {
@@ -130,8 +138,8 @@ export const fallbackCounselors: FeaturedCounselor[] = [
       "Academic Counseling",
     ],
     bio: "Licensed Guidance Counselor, Mental Health Advocate, and Licensed Professional Teacher serving as Instructor and University Counselor at Pampanga State Agricultural University—committed to creating safe, supportive, and empowering learning environments that inspire lifelong learning and help students reach their fullest potential.",
-    photo_url: null,
-    rate: 1500,
+    photo_url: "/images/jasmin.jpg",
+    rate: 700,
     isLive: false,
   },
 ];

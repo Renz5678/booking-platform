@@ -7,6 +7,7 @@ import {
   careSteps,
   defaultQuotes,
   fallbackCounselors,
+  site,
   trustCommitments,
   type FeaturedCounselor,
   type QuoteItem,
@@ -14,7 +15,7 @@ import {
 import { api } from "@/lib/api";
 import { fetchSiteContentMap } from "@/lib/content";
 import { getInitials } from "@/lib/routes";
-import { getSafeHttpUrl } from "@/lib/safeUrl";
+import { getSafePhotoSrc } from "@/lib/safeUrl";
 import type { CounselorProfile } from "@/types";
 
 export default function HomePage() {
@@ -58,7 +59,7 @@ export default function HomePage() {
               id: c.id,
               name: c.user?.full_name || "Licensed Counselor",
               title: "Licensed Mental Health Professional",
-              credential: "PRC Verified",
+              credential: "Verified",
               specializations:
                 c.specialization_tags && c.specialization_tags.length > 0
                   ? c.specialization_tags.slice(0, 3)
@@ -67,7 +68,7 @@ export default function HomePage() {
                 c.bio ||
                 "Dedicated to providing warm, evidence-based, and confidential mental health support.",
               photo_url: c.photo_url,
-              rate: 1500,
+              rate: 700,
               isLive: true,
             }))
           );
@@ -116,7 +117,7 @@ export default function HomePage() {
                 </h1>
 
                 <p className="mt-7 max-w-[48ch] text-body-lg text-on-surface-variant">
-                  Connect with vetted, PRC-licensed Filipino counselors and
+                  Connect with vetted, licensed Filipino counselors and
                   psychologists online. Read their clinical backgrounds, choose
                   an hour that fits your schedule, and meet one-on-one from
                   home.
@@ -156,20 +157,25 @@ export default function HomePage() {
               className="lg:col-span-4 lg:border-l lg:border-outline-variant lg:pl-8 flex flex-col justify-between gap-8 pt-6 border-t border-outline-variant lg:border-t-0 lg:pt-0"
             >
               <div>
-                <p className="font-serif italic text-xl text-primary">
-                  Pag-aalaga
-                </p>
-                <p className="mt-2 text-body-sm text-on-surface-variant leading-relaxed">
-                  In Tagalog, &ldquo;alaga&rdquo; means to tend to someone with
-                  steady attention and care. Everything here is built to feel
-                  like a calm room, never a noisy directory.
+                <ul className="space-y-1 font-serif text-lg leading-snug text-primary">
+                  {site.acronym.map((item, idx) => (
+                    <li key={idx}>
+                      <span className="font-semibold text-secondary">
+                        {item.letter}
+                      </span>
+                      <span>-{item.word}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 font-serif italic text-body-sm text-on-surface-variant leading-relaxed">
+                  {site.motto}
                 </p>
               </div>
 
               <dl className="divide-y divide-outline-variant border-y border-outline-variant text-sm">
                 <div className="flex items-center justify-between py-3">
                   <dt className="text-on-surface-variant">Practitioners</dt>
-                  <dd className="font-semibold text-primary">PRC-Licensed</dd>
+                  <dd className="font-semibold text-primary">Verified</dd>
                 </div>
                 <div className="flex items-center justify-between py-3">
                   <dt className="text-on-surface-variant">Format</dt>
@@ -310,9 +316,9 @@ export default function HomePage() {
                       className="flex flex-col gap-4 py-6 px-3 sm:px-4 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex items-start gap-4 sm:items-center">
-                        {getSafeHttpUrl(c.photo_url) ? (
+                        {getSafePhotoSrc(c.photo_url) ? (
                           <img
-                            src={getSafeHttpUrl(c.photo_url)!}
+                            src={getSafePhotoSrc(c.photo_url)!}
                             alt=""
                             width={44}
                             height={44}
@@ -342,13 +348,7 @@ export default function HomePage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 pl-14 sm:pl-0 shrink-0">
-                        <span className="text-sm font-semibold text-primary tabular-nums">
-                          &#8369;{(c.rate ?? 1500).toLocaleString()}
-                          <span className="font-normal text-on-surface-variant">
-                            /hr
-                          </span>
-                        </span>
+                      <div className="flex items-center justify-end gap-4 pl-14 sm:pl-0 shrink-0">
                         <span
                           aria-hidden="true"
                           className="material-symbols-outlined text-[20px] text-primary transition-transform duration-300 group-hover:translate-x-1.5"
@@ -385,9 +385,9 @@ export default function HomePage() {
                 <div className="sticky top-[calc(var(--crisis-banner-h,0px)+5.5rem)] rounded-[4px] border border-outline-variant bg-surface-bright p-8">
                   <div className="flex items-start justify-between border-b border-outline-variant pb-5">
                     <div className="flex items-center gap-4">
-                      {getSafeHttpUrl(activeCounselor.photo_url) ? (
+                      {getSafePhotoSrc(activeCounselor.photo_url) ? (
                         <img
-                          src={getSafeHttpUrl(activeCounselor.photo_url)!}
+                          src={getSafePhotoSrc(activeCounselor.photo_url)!}
                           alt={activeCounselor.name}
                           width={96}
                           height={120}
@@ -424,16 +424,7 @@ export default function HomePage() {
                     ))}
                   </div>
 
-                  <div className="mt-8 flex items-center justify-between border-t border-outline-variant pt-5">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                        Session Rate
-                      </p>
-                      <p className="mt-0.5 font-serif text-xl text-primary tabular-nums">
-                        &#8369;{(activeCounselor.rate ?? 1500).toLocaleString()} / hour
-                      </p>
-                    </div>
-
+                  <div className="mt-8 flex items-center justify-end border-t border-outline-variant pt-5">
                     <Link
                       href={
                         activeCounselor.isLive
@@ -523,7 +514,7 @@ export default function HomePage() {
               </h2>
               <p className="mt-5 max-w-[50ch] text-body-lg text-on-surface-variant">
                 We built Alaga so individuals across the Philippines can find
-                trustworthy, PRC-licensed professionals without overwhelming
+                trustworthy, licensed professionals without overwhelming
                 directories, hidden steps, or clinical coldness.
               </p>
 

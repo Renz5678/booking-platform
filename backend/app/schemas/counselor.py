@@ -8,6 +8,7 @@ from app.core.security import validate_upload_magic_bytes
 from app.schemas.user import UserResponse
 
 _HTTP_URL_RE = re.compile(r"^https?://[^\s<>\"']{1,2040}$", re.IGNORECASE)
+_LOCAL_IMAGE_PATH_RE = re.compile(r"^/images/[a-zA-Z0-9._-]+\.(?:jpe?g|png|webp)$", re.IGNORECASE)
 _CREDENTIAL_DATA_RE = re.compile(
     r"^data:(application/pdf|image/jpeg|image/jpg|image/png);base64,([A-Za-z0-9+/=]+)$"
 )
@@ -57,8 +58,8 @@ class CounselorProfileBase(BaseModel):
         if v is None or v == "":
             return None
         v = v.strip()
-        if not _HTTP_URL_RE.match(v):
-            raise ValueError("photo_url must be a valid http(s) URL")
+        if not (_HTTP_URL_RE.match(v) or _LOCAL_IMAGE_PATH_RE.match(v)):
+            raise ValueError("photo_url must be a valid http(s) URL or /images/ path")
         return v
 
     @field_validator("credentials_url")

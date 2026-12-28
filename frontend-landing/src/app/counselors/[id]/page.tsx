@@ -8,7 +8,7 @@ import { DetailPageSkeleton } from "@/components/ui/LoadingState";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { getInitials } from "@/lib/routes";
-import { getSafeHttpUrl } from "@/lib/safeUrl";
+import { getSafePhotoSrc } from "@/lib/safeUrl";
 import type { CounselorProfile } from "@/types";
 
 function toManilaIsoDate(d: Date): string {
@@ -180,11 +180,11 @@ export default function CounselorProfilePage() {
           <div className="space-y-6 lg:col-span-7">
             <div className="rounded-[4px] border border-outline-variant bg-surface-bright p-6 sm:p-8">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                {getSafeHttpUrl(counselor.photo_url) ? (
+                {getSafePhotoSrc(counselor.photo_url) ? (
                   <img
-                    src={getSafeHttpUrl(counselor.photo_url)!}
+                    src={getSafePhotoSrc(counselor.photo_url)!}
                     alt={fullName}
-                    className="h-20 w-20 rounded-full object-cover border border-outline-variant"
+                    className="h-20 w-20 rounded-full object-cover object-top border border-outline-variant"
                   />
                 ) : (
                   <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-secondary-container font-serif text-2xl font-medium text-secondary">
@@ -204,11 +204,13 @@ export default function CounselorProfilePage() {
                       >
                         verified
                       </span>
-                      PRC-Verified Practitioner
+                      Verified Practitioner
                     </span>
-                    <span className="rounded-full border border-outline-variant bg-background px-3 py-1 text-text-primary tabular-nums">
-                      &#8369;1,500 / 60 min
-                    </span>
+                    {user && (
+                      <span className="rounded-full border border-outline-variant bg-background px-3 py-1 text-text-primary tabular-nums">
+                        &#8369;700 / 60 min
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -251,9 +253,11 @@ export default function CounselorProfilePage() {
                 <h2 className="font-serif text-xl font-medium text-text-primary">
                   Book a Session
                 </h2>
-                <span className="text-sm font-semibold text-secondary tabular-nums">
-                  &#8369;1,500 / 60 min
-                </span>
+                {user && (
+                  <span className="text-sm font-semibold text-secondary tabular-nums">
+                    &#8369;700 / 60 min
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-xs text-text-secondary">
                 All session times are shown in Philippine Time.
