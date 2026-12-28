@@ -125,7 +125,7 @@ export default function CounselorDashboardPage() {
           {profile && (!profile.is_active || !profile.is_verified) && (
             <div className="rounded-[4px] border border-status-warning/30 bg-status-warning-bg p-4 text-sm text-status-warning">
               {!profile.is_verified
-                ? "Your counselor profile is currently pending admin verification. Make sure your PRC credentials and bio are complete in "
+                ? "Your counselor profile is currently pending admin verification. Make sure your credentials and bio are complete in "
                 : "Your counselor profile is currently deactivated and hidden from the public directory. Contact an admin or update "}
               <Link href="/counselor/profile" className="font-semibold underline">
                 Profile Setup

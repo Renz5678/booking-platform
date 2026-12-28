@@ -29,7 +29,7 @@ export const site = {
   ],
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://alaga.ph",
   description:
-    "Confidential 1-on-1 online therapy with PRC-licensed Filipino counselors and psychologists, scheduled in Philippine Time.",
+    "Confidential 1-on-1 online therapy with licensed Filipino counselors and psychologists, scheduled in Philippine Time.",
   hotline: "1553",
   email: "counseling858@gmail.com",
   privacyLaw: "RA 10173",
@@ -54,8 +54,8 @@ export const careSteps = [
   {
     index: "01",
     title: "Read profiles without the noise",
-    body: "Filter PRC-licensed psychologists and guidance counselors by focus area and clinical approach before you commit to a call.",
-    detail: "Verified PRC credentials",
+    body: "Filter licensed psychologists and guidance counselors by focus area and clinical approach before you commit to a call.",
+    detail: "Verified credentials",
   },
   {
     index: "02",
@@ -84,7 +84,7 @@ export const trustCommitments = [
   },
   {
     label: "Verification",
-    title: "Active PRC licenses",
+    title: "Verified credentials",
     body: "Every practitioner submits active Professional Regulation Commission documentation reviewed by our clinical team.",
   },
   {

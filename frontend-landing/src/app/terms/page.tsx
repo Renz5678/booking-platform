@@ -44,7 +44,7 @@ export default function TermsOfServicePage() {
               </h2>
               <p className="mt-3">
                 {site.name} provides a scheduling and intake platform that
-                connects clients with independent, PRC-licensed counselors and
+                connects clients with independent, licensed counselors and
                 psychologists in the Philippines. Counseling services are
                 delivered directly by the selected practitioner.
               </p>
