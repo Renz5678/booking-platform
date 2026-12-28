@@ -59,7 +59,7 @@ export default function HomePage() {
               id: c.id,
               name: c.user?.full_name || "Licensed Counselor",
               title: "Licensed Mental Health Professional",
-              credential: "PRC Verified",
+              credential: "Verified",
               specializations:
                 c.specialization_tags && c.specialization_tags.length > 0
                   ? c.specialization_tags.slice(0, 3)
@@ -117,7 +117,7 @@ export default function HomePage() {
                 </h1>
 
                 <p className="mt-7 max-w-[48ch] text-body-lg text-on-surface-variant">
-                  Connect with vetted, PRC-licensed Filipino counselors and
+                  Connect with vetted, licensed Filipino counselors and
                   psychologists online. Read their clinical backgrounds, choose
                   an hour that fits your schedule, and meet one-on-one from
                   home.
@@ -175,7 +175,7 @@ export default function HomePage() {
               <dl className="divide-y divide-outline-variant border-y border-outline-variant text-sm">
                 <div className="flex items-center justify-between py-3">
                   <dt className="text-on-surface-variant">Practitioners</dt>
-                  <dd className="font-semibold text-primary">PRC-Licensed</dd>
+                  <dd className="font-semibold text-primary">Verified</dd>
                 </div>
                 <div className="flex items-center justify-between py-3">
                   <dt className="text-on-surface-variant">Format</dt>
@@ -514,7 +514,7 @@ export default function HomePage() {
               </h2>
               <p className="mt-5 max-w-[50ch] text-body-lg text-on-surface-variant">
                 We built Alaga so individuals across the Philippines can find
-                trustworthy, PRC-licensed professionals without overwhelming
+                trustworthy, licensed professionals without overwhelming
                 directories, hidden steps, or clinical coldness.
               </p>
 

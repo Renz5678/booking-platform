@@ -16,7 +16,7 @@ from app.services.auth_service import get_password_hash
 COUNSELORS = [
     {
         "email": "arjelgaganaoo@gmail.com",
-        "full_name": "Dr. Princess Lara V. Gaganao",
+        "full_name": "Dr. Princess Lara V. Gaganao, LPT, RGC",
         "photo_url": "/images/princess.jpg",
         "specialization_tags": [
             "Personal & Academic Growth",
@@ -50,7 +50,7 @@ COUNSELORS = [
     },
     {
         "email": "jasgacutansantos@gmail.com",
-        "full_name": "Dr. Jasmin Gacutan-Santos",
+        "full_name": "Dr. Jasmin Gacutan-Santos, LPT, RGC",
         "photo_url": "/images/jasmin.jpg",
         "specialization_tags": [
             "Mental Wellness",

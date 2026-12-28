@@ -204,7 +204,7 @@ export default function CounselorProfilePage() {
                       >
                         verified
                       </span>
-                      PRC-Verified Practitioner
+                      Verified Practitioner
                     </span>
                     {user && (
                       <span className="rounded-full border border-outline-variant bg-background px-3 py-1 text-text-primary tabular-nums">

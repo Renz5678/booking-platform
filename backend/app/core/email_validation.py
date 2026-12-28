@@ -2,6 +2,7 @@ import asyncio
 import logging
 import threading
 import time
+import unicodedata
 
 import dns.exception
 import dns.resolver
@@ -739,6 +740,15 @@ RESERVED_OR_FAKE_DOMAINS: frozenset[str] = frozenset(
 RESERVED_TLDS: tuple[str, ...] = (".test", ".invalid", ".localhost", ".local", ".example")
 
 
+def _normalize_domain(domain: str) -> str:
+    """Normalize Unicode/IDN domain to lowercase ASCII punycode."""
+    cleaned = unicodedata.normalize("NFKC", domain).strip().lower().rstrip(".")
+    try:
+        return cleaned.encode("idna").decode("ascii").lower()
+    except UnicodeError as exc:
+        raise ValueError("Invalid email domain") from exc
+
+
 def _extract_domain(email: str) -> str:
     return email.strip().lower().rsplit("@", 1)[-1]
 
@@ -759,12 +769,15 @@ def is_disposable_domain(domain: str) -> bool:
 def assert_non_disposable_email(email: str) -> str:
     """
     Synchronous check for Pydantic validators:
-    normalizes email and rejects known disposable domains and malformed domains.
+    normalizes email (NFKC + IDN punycode) and rejects known disposable and malformed domains.
     """
-    normalized = email.strip().lower()
+    normalized = unicodedata.normalize("NFKC", email).strip().lower()
     if "@" not in normalized:
         raise ValueError("Invalid email address")
-    domain = _extract_domain(normalized)
+    local_part, raw_domain = normalized.rsplit("@", 1)
+    if not local_part or not raw_domain:
+        raise ValueError("Invalid email address")
+    domain = _normalize_domain(raw_domain)
     if "." not in domain or domain.startswith(".") or domain.endswith("."):
         raise ValueError("Invalid email domain")
     if is_disposable_domain(domain):
@@ -775,7 +788,7 @@ def assert_non_disposable_email(email: str) -> str:
         raise ValueError("Invalid or reserved email domain")
     if settings.ENVIRONMENT == "production" and domain in RESERVED_OR_FAKE_DOMAINS:
         raise ValueError("Please use a real email address")
-    return normalized
+    return f"{local_part}@{domain}"
 
 
 _DNS_CACHE: dict[str, tuple[bool, float]] = {}

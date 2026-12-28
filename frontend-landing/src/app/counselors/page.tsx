@@ -360,7 +360,7 @@ function CounselorsContent() {
             Find the right counselor for you
           </h1>
           <p className="mt-3 min-h-[48px] text-body-md text-text-secondary">
-            Browse PRC-licensed mental health professionals.{" "}
+            Browse licensed mental health professionals.{" "}
             {user ? (
               "Sessions are \u20B1700 per hour."
             ) : (
@@ -530,7 +530,7 @@ function CounselorsContent() {
                             {fullName}
                           </h2>
                           <p className="mt-0.5 text-xs font-medium text-secondary">
-                            PRC-Verified Practitioner
+                            Verified Practitioner
                           </p>
                         </div>
                       </div>
