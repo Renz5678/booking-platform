@@ -104,6 +104,7 @@ export default function TopNavBar() {
       await logout();
     } catch (err) {
       console.error("Failed to log out", err);
+    } finally {
       setLoggingOut(false);
     }
   };
